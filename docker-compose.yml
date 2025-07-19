@@ -1,0 +1,90 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - WAIT_HOSTS=db:5432
+      - WAIT_TIMEOUT=60
+      - WAIT_SLEEP_INTERVAL=5
+
+  frontend:
+    build:
+      context: ./frontend/mapstore
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8080"
+    depends_on:
+      - backend
+    restart: always
+
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      - POSTGRES_DB=pedra
+      - POSTGRES_USER=pedra
+      - POSTGRES_PASSWORD=pedra
+      - POSTGRES_HOST_AUTH_METHOD=trust
+    ports:
+      - "5432:5432"
+    restart: always
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pedra -d pedra"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  geoserver:
+    image: kartoza/geoserver:2.24.2
+    environment:
+      - GEOSERVER_ADMIN_PASSWORD=geoserver
+      - GEOSERVER_ADMIN_USER=admin
+      - GEOSERVER_DATA_DIR=/opt/geoserver/data_dir
+      - GEOSERVER_DB_HOST=db
+      - GEOSERVER_DB_PORT=5432
+      - GEOSERVER_DB_NAME=pedra
+      - GEOSERVER_DB_USER=pedra
+      - GEOSERVER_DB_PASSWORD=pedra
+      - WAIT_HOSTS=db:5432
+      - WAIT_TIMEOUT=60
+    ports:
+      - "8082:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+    volumes:
+      - geoserver_data:/opt/geoserver/data_dir
+
+  geonetwork:
+    image: geonetwork:4.4.2
+    environment:
+      - GEONETWORK_DB_TYPE=postgresql
+      - GEONETWORK_DB_HOST=db
+      - GEONETWORK_DB_PORT=5432
+      - GEONETWORK_DB_NAME=pedra
+      - GEONETWORK_DB_USER=pedra
+      - GEONETWORK_DB_PASSWORD=pedra
+      - WAIT_HOSTS=db:5432
+      - WAIT_TIMEOUT=60
+    ports:
+      - "8083:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+    volumes:
+      - geonetwork_data:/var/lib/geonetwork
+
+volumes:
+  pgdata:
+  geoserver_data:
+  geonetwork_data:
