@@ -1,28 +1,54 @@
 # Config
 PYTHON_BACKEND_DIR=backend
-FRONTEND_DIR=frontend/mapstore
+FRONTEND_DIR=frontend
 
 .PHONY: setup
 setup:
 	cd $(PYTHON_BACKEND_DIR) && poetry install
 	cd $(FRONTEND_DIR) && npm install
 
-.PHONY: run-backend
-run-backend:
-	cd $(PYTHON_BACKEND_DIR) && poetry run uvicorn pedra.main:app --reload --host 0.0.0.0 --port 8080
+.PHONY: start
+start: setup
+	docker compose up --build
 
-.PHONY: run-frontend
-run-frontend:
-	cd $(FRONTEND_DIR) && npm start
 
-.PHONY: build-frontend
-build-frontend:
-	cd $(FRONTEND_DIR) && npm run build
+.PHONY: backend-only
+backend-only:
+	docker compose up -d db
+	docker compose up backend
 
-.PHONY: clean
-clean:
-	rm -rf $(FRONTEND_DIR)/dist $(FRONTEND_DIR)/node_modules
-	find . -type d -name "__pycache__" -exec rm -r {} +
+.PHONY: backend-detached
+backend-detached:
+	docker compose up -d db backend
 
-.PHONY: all
-all: setup build-frontend
+.PHONY: migration
+migration:
+ifndef msg
+	$(error Debes pasar un mensaje con 'make migration msg="Texto de la migración"')
+endif
+	docker compose exec backend poetry run alembic revision --autogenerate -m "$(msg)"
+	docker compose exec backend poetry run alembic upgrade head
+
+.PHONY: downgrade
+downgrade:
+	docker compose exec backend poetry run alembic downgrade -1
+
+.PHONY: shell
+shell:
+	docker compose exec backend poetry run python
+
+.PHONY: db-shell
+db-shell:
+	docker compose exec db psql -U pedra -d pedra
+
+.PHONY: stop
+stop:
+	docker compose down
+
+.PHONY: logs
+logs:
+	docker compose logs -f backend
+
+.PHONY: status
+status:
+	docker compose ps

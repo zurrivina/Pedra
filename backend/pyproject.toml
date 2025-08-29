@@ -4,6 +4,7 @@ version = "0.1.0"
 description = ""
 authors = ["Victor Navarro Zurriaga"]
 license = "GPLv3"
+packages = [{ include = "app" }]
 
 [tool.poetry.dependencies]
 python = "^3.11"
@@ -20,12 +21,19 @@ psycopg2-binary = "^2.9.10"
 alembic = "^1.16.3"
 pydantic-settings = "^2.10.1"
 passlib = "^1.7.4"
+httpx = "^0.28.1"
+typer = "^0.16.1"
 
 
 [tool.poetry.group.dev.dependencies]
+gunicorn = "^21.2.0"
 black = "^25.1.0"
 isort = "^6.0.1"
 
 [build-system]
 requires = ["poetry-main"]
 build-backend = "poetry.main.masonry.api"
+
+[tool.poetry.scripts]
+pedra = "app.cli:app"
+

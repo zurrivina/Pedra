@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{block}} - Editor</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <link href="../styles/main.css" rel="stylesheet">
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+  <div id="toolbar"></div>
+  <div id="infoPanel"></div>
+  <script>
+    window.viewerConfig = {
+      port: '{{port}}',
+      block: '{{block}}'
+    };
+  </script>
+  <script type="module" src="../scripts/editor.js"></script>
+</body>
+</html>
