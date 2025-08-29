@@ -43,12 +43,14 @@ def include_object(object, name, type_, reflected, compare_to):
         'zcta5', 'zip_state_loc',
     }
     keep_tables = {
-        'blocks', 'problems',
     }
     
     if type_ == "table":
         # Ignorar tablas de sistema de PostGIS
         if name in postgis_system_tables:
+            return False
+        
+        if name in keep_tables:
             return False
             
         # Ignorar tablas del sistema y extensiones

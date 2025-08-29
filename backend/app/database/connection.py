@@ -3,6 +3,8 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from app.settings.config import settings
 from app.models.base import Base
+from app.models.school import School
+from app.models.sector import Sector
 from app.models.block import Block
 from app.models.problem import Problem
 

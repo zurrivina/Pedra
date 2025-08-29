@@ -7,7 +7,7 @@ import app.api.v1 as api_pedra
 from app.settings.config import settings
 import logging
 from app.database.connection import get_db
-from app.services.sync import update_all
+from app.services.sync import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logging.basicConfig(
@@ -45,6 +45,8 @@ async def shutdown():
     await engine.dispose()
 
 router_prefix = "/v1"
+app.include_router(api_pedra.school_router, prefix=router_prefix, tags=["Schools"])
+app.include_router(api_pedra.sector_router, prefix=router_prefix, tags=["Sectors"])
 app.include_router(api_pedra.block_router, prefix=router_prefix, tags=["Blocks"])
 app.include_router(api_pedra.problem_router, prefix=router_prefix, tags=["Problems"])
 
@@ -61,4 +63,4 @@ async def api_update_all(db: AsyncSession = Depends(get_db)):
     """
     Actualiza todos los bloques y problemas leyendo los directorios de 3DTiles.
     """
-    return await update_all(db)
+    return await update(db)

@@ -5,11 +5,11 @@ const fs = require('fs');
 const app = express();
 const PORT = 8080;
 
-app.use('../files/3DTiles', express.static(path.join(__dirname, '../files/3DTiles')));
+app.use('../schools/Costa da Morte/Mens', express.static(path.join(__dirname, '../schools/Costa da Morte/Mens'))); // TODO: Cambiar a que genere las paths a partir de bd
 app.use('/scripts', express.static(path.join(__dirname, 'scripts')));
 app.use('/styles', express.static(path.join(__dirname, 'styles')));
 
-const assetsDir = path.join(__dirname, '../files/3DTiles');
+const assetsDir = path.join(__dirname, '../schools/Costa da Morte/Mens');
 fs.readdirSync(assetsDir, { withFileTypes: true }).forEach(dirent => {
   if (dirent.isDirectory()) {
     const tilesetPath = path.join(assetsDir, dirent.name, 'tileset.json');

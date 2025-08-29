@@ -52,3 +52,28 @@ logs:
 .PHONY: status
 status:
 	docker compose ps
+
+# Reset completo de la base de datos
+.PHONY: db-reset
+db-reset:
+	docker compose exec db psql -U postgres -c "DROP DATABASE IF EXISTS pedra;"
+	docker compose exec db psql -U postgres -c "CREATE DATABASE pedra;"
+	docker compose exec backend poetry run alembic upgrade head
+
+# Reset completo de Alembic (elimina historial)
+.PHONY: alembic-reset
+alembic-reset:
+	rm -rf alembic/versions/*
+	docker compose exec backend poetry run alembic stamp base
+	docker compose exec backend poetry run alembic revision --autogenerate -m "initial"
+	docker compose exec backend poetry run alembic upgrade head
+
+# Reset total (base de datos + alembic)
+.PHONY: full-reset
+full-reset: db-reset alembic-reset
+
+# Limpiar volúmenes de docker
+.PHONY: docker-clean
+docker-clean:
+	docker compose down -v
+	docker system prune -f

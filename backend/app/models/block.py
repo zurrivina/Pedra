@@ -12,4 +12,7 @@ class Block(Base):
     name = Column(String, nullable=False)
     point = Column(Geometry("POINT", srid=4326), nullable=False)
 
-    problems = relationship("Problem", back_populates="block")
+    sector_id = Column(UUID(as_uuid=True), ForeignKey("sectors.id"))
+    sector = relationship("Sector", back_populates="blocks")
+
+    problems = relationship("Problem", back_populates="block", cascade="all, delete-orphan")

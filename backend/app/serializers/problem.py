@@ -8,8 +8,5 @@ class ProblemSerializer(BaseModel):
     longitud: float
     altura: float
 
-    block_id: str
-    block_name: str
-
     class Config:
         orm_mode = True
