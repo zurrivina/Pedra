@@ -3,52 +3,79 @@ const path = require('path');
 const fs = require('fs');
 
 const app = express();
-const PORT = 8080;
 
-app.use('../schools/Costa da Morte/Mens', express.static(path.join(__dirname, '../schools/Costa da Morte/Mens'))); // TODO: Cambiar a que genere las paths a partir de bd
-app.use('/scripts', express.static(path.join(__dirname, 'scripts')));
-app.use('/styles', express.static(path.join(__dirname, 'styles')));
+// Servir archivos estáticos con prefijo correcto
+app.use('/public', express.static('public'));
+app.use('/scripts', express.static('scripts'));
+app.use('/styles', express.static('styles'));
+app.use('/schools', express.static('schools'));
 
-const assetsDir = path.join(__dirname, '../schools/Costa da Morte/Mens');
-fs.readdirSync(assetsDir, { withFileTypes: true }).forEach(dirent => {
-  if (dirent.isDirectory()) {
-    const tilesetPath = path.join(assetsDir, dirent.name, 'tileset.json');
-    if (fs.existsSync(tilesetPath)) {
-      app.use(`/${dirent.name}`, express.static(path.join(assetsDir, dirent.name)));
-    }
-  }
+// Middleware para agregar base path a todas las respuestas
+app.use((req, res, next) => {
+    // Agregar base path para recursos en HTML
+    const originalSend = res.send;
+    res.send = function(body) {
+        if (typeof body === 'string' && body.includes('</html>')) {
+            // Corregir rutas de recursos
+            body = body
+                .replace(/href="styles\//g, 'href="/styles/')
+                .replace(/src="scripts\//g, 'src="/scripts/')
+                .replace(/href="\.\.\/styles\//g, 'href="/styles/')
+                .replace(/src="\.\.\/scripts\//g, 'src="/scripts/');
+        }
+        originalSend.call(this, body);
+    };
+    next();
 });
 
+// Ruta para servir el viewer basado en school/sector/block
+app.get('/:school/:sector/:block', (req, res) => {
+    const { school, sector, block } = req.params;
+    
+    console.log(`Serving viewer for: ${school}/${sector}/${block}`);
+    
+    const htmlPath = path.join(__dirname, 'public', 'template.html');
+    
+        fs.readFile(htmlPath, 'utf8', (err, data) => {
+            if (err) {
+                console.error('Error reading HTML file:', err);
+                return res.status(500).send('Error loading viewer');
+            }
 
-// Generar rutas automáticas para cada carpeta en assets
+            // Reemplazar los placeholders en el HTML
+            let modifiedHtml = data
+                .replace(/{{school}}/g, school)
+                .replace(/{{sector}}/g, sector)
+                .replace(/{{block}}/g, block);
 
-// Usar template.html para servir HTML dinámico por cada bloque
-const templatePath = path.join(__dirname, 'public', 'template.html');
-const templateHtml = fs.readFileSync(templatePath, 'utf8');
+            // Inyectar la config JS
+            modifiedHtml = modifiedHtml.replace(
+                '</head>',
+                `<script>
+                    window.viewerConfig = {
+                        school: "${school}",
+                        sector: "${sector}", 
+                        block: "${block}"
+                    };
+                </script>
+                </head>`
+            );
 
-const editionTemplatePath = path.join(__dirname, 'public', 'editor.html');
-const editionTemplateHtml = fs.readFileSync(editionTemplatePath, 'utf8');
-
-fs.readdirSync(assetsDir, { withFileTypes: true }).forEach(dirent => {
-  if (dirent.isDirectory()) {
-    const blockName = dirent.name;
-    app.get(`/${blockName}`, (req, res) => {
-      const html = templateHtml
-        .replace(/{{block}}/g, blockName)
-        .replace(/{{port}}/g, PORT);
-      res.setHeader('Content-Type', 'text/html');
-      res.send(html);
-    });
-    app.get(`/${blockName}/editor`, (req, res) => {
-      const html = editionTemplateHtml
-        .replace(/{{block}}/g, blockName)
-        .replace(/{{port}}/g, PORT);
-      res.setHeader('Content-Type', 'text/html');
-      res.send(html);
-    });
-  }
+            res.send(modifiedHtml);
+        });
 });
 
-app.listen(PORT, () => {
-  console.log(`Servidor corriendo en http://localhost:${PORT}`);
+// Ruta de healthcheck
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok', service: 'frontend' });
+});
+
+// Ruta principal
+app.get('/', (req, res) => {
+    res.send('Pedra Viewer - Use /school/sector/block');
+});
+
+const PORT = process.env.PORT || 8080;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Frontend server running on port ${PORT}`);
 });

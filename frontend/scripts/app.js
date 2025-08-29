@@ -1,10 +1,6 @@
-// Cargar configuración desde el JSON
-import config from './config.json' assert { type: "json" };
+// import config from './config.json';
+// Cesium.Ion.defaultAccessToken = config.cesiumToken;
 
-// Configura el token
-Cesium.Ion.defaultAccessToken = config.cesiumToken;
-
-// Crea un visor básico de Cesium
 export function createViewer(containerId) {
   const viewer = new Cesium.Viewer(containerId, {
     animation: false,
@@ -31,61 +27,75 @@ export function createViewer(containerId) {
   return viewer;
 }
 
-export async function loadTileset(viewer, port, block) {
-  const url = `http://localhost/${block}/tileset.json`;
-  const tileset = await Cesium.Cesium3DTileset.fromUrl(url);
-
-  viewer.scene.primitives.add(tileset);
-  viewer._mainTileset = tileset; // Guardar referencia al mesh principal
-  await viewer.zoomTo(tileset, new Cesium.HeadingPitchRange(0, -1.57, 0));
-
-  return tileset;
+export async function loadTileset(viewer, school, sector, block) {
+    // ✅ CORREGIDO: Usar ruta relativa en lugar de localhost:8000
+    const url = `/schools/${school}/${sector}/${block}/tileset.json`;
+    console.log('Loading tileset from:', url);
+    
+    try {
+        const tileset = await Cesium.Cesium3DTileset.fromUrl(url);
+        viewer.scene.primitives.add(tileset);
+        viewer._mainTileset = tileset;
+        await viewer.zoomTo(tileset, new Cesium.HeadingPitchRange(0, -1.57, 0));
+        
+        return tileset;
+    } catch (error) {
+        console.error('Error loading tileset:', error);
+        throw error;
+    }
 }
 
-export async function loadLinesFromJSON(viewer, port, block) {
+export async function loadLinesFromJSON(viewer, school, sector, block) { // ✅ CORREGIDO: parámetros
     const allPositions = [];
     const lineEntities = [];
     const labelData = [];
-    const jsonUrl = `http://localhost/${block}/problems.json`
-    if (jsonUrl) {
-      const response = await fetch(jsonUrl);
-      if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
-      const linesData = await response.json();
+    
+    // ✅ CORREGIDO: URL correcta para problems.json
+    const jsonUrl = `/schools/${school}/${sector}/${block}/problems.json`;
+    console.log('Loading lines from:', jsonUrl);
+    
+    try {
+        const response = await fetch(jsonUrl);
+        if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+        const linesData = await response.json();
 
-      linesData.forEach(line => {
-        const positions = line.positions.map(p =>
-          Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.height)
-        );
-        allPositions.push(...positions);
+        linesData.forEach(line => {
+            const positions = line.positions.map(p =>
+                Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.height)
+            );
+            allPositions.push(...positions);
 
-        // Crear la entidad de la línea
-        const entity = viewer.entities.add({
-          polyline: {
-            positions,
-            width: 5,
-            material: new Cesium.PolylineGlowMaterialProperty({
-              glowPower: 0.3,
-              color: Cesium.Color.GREEN
-            }),
-            clampToGround: false,
-            arcType: Cesium.ArcType.NONE
-          },
-          customAttributes: { ...line, type: 'line' }
+            // Crear la entidad de la línea
+            const entity = viewer.entities.add({
+                polyline: {
+                    positions,
+                    width: 5,
+                    material: new Cesium.PolylineGlowMaterialProperty({
+                        glowPower: 0.3,
+                        color: Cesium.Color.GREEN
+                    }),
+                    clampToGround: false,
+                    arcType: Cesium.ArcType.NONE
+                },
+                customAttributes: { ...line, type: 'line' }
+            });
+            lineEntities.push(entity);
+
+            // Guardar datos para el label
+            let labelPos = positions[Math.floor(positions.length / 2)];
+            labelData.push({
+                position: labelPos,
+                nombre: line.nombre,
+                grado: line.grado
+            });
         });
-        lineEntities.push(entity);
-
-        // Guardar datos para el label
-        let labelPos = positions[Math.floor(positions.length / 2)];
-        labelData.push({
-          position: labelPos,
-          nombre: line.nombre,
-          grado: line.grado
-        });
-      });
-      return { allPositions, lineEntities, labelData };
+        
+        return { allPositions, lineEntities, labelData };
+    } catch (error) {
+        console.error('Error loading lines:', error);
+        return { allPositions, lineEntities, labelData };
     }
-    return { allPositions, lineEntities, labelData };
-  }
+}
   
 export function enableLabelSeparation(viewer) {
   viewer.scene.postRender.addEventListener(() => {

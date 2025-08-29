@@ -1,14 +1,19 @@
 import os
 import time
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from app.database.connection import engine, AsyncSessionLocal, Base
+from fastapi.staticfiles import StaticFiles
+from app.database.connection import engine, AsyncSessionLocal, Base, get_db
 import app.api.v1 as api_pedra
 from app.settings.config import settings
 import logging
-from app.database.connection import get_db
 from app.services.sync import update
+from app.services.utils import slugify
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.models.school import School
+from app.models.sector import Sector
+from app.models.block import Block
 
 logging.basicConfig(
     level=logging.INFO,
@@ -64,3 +69,26 @@ async def api_update_all(db: AsyncSession = Depends(get_db)):
     Actualiza todos los bloques y problemas leyendo los directorios de 3DTiles.
     """
     return await update(db)
+
+# Montar directorios estáticos con verificación
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+schools_dir = os.path.join(base_dir, 'schools')
+frontend_dir = os.path.join(base_dir, 'frontend')
+
+if os.path.exists(schools_dir):
+    app.mount("/schools", StaticFiles(directory=schools_dir), name="schools")
+    logger.info(f"Directorio schools montado: {schools_dir}")
+else:
+    logger.warning(f"Directorio schools no encontrado: {schools_dir}")
+
+if os.path.exists(frontend_dir):
+    public_dir = os.path.join(frontend_dir, 'public')
+    scripts_dir = os.path.join(frontend_dir, 'scripts')
+    styles_dir = os.path.join(frontend_dir, 'styles')
+    
+    if os.path.exists(public_dir):
+        app.mount("/static", StaticFiles(directory=public_dir), name="static")
+    if os.path.exists(scripts_dir):
+        app.mount("/scripts", StaticFiles(directory=scripts_dir), name="scripts")
+    if os.path.exists(styles_dir):
+        app.mount("/styles", StaticFiles(directory=styles_dir), name="styles")

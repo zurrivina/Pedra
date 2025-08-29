@@ -4,17 +4,20 @@ services:
     container_name: pedra-db
     restart: always
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-pedra}
+      POSTGRES_USER: ${POSTGRES_USER:-pedra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedra}
     ports:
       - "5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+      - ./schools:/schools:ro  # Agregar acceso a schools
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pedra} -d ${POSTGRES_DB:-pedra}"]
       interval: 10s
       retries: 5
+    networks:
+      - pedra-network
 
   backend:
     build: ./backend
@@ -24,18 +27,19 @@ services:
       db:
         condition: service_healthy
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_HOST: ${POSTGRES_HOST}
-      POSTGRES_PORT: ${POSTGRES_PORT}
-    expose:
-      - "8080"
+      POSTGRES_DB: ${POSTGRES_DB:-pedra}
+      POSTGRES_USER: ${POSTGRES_USER:-pedra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedra}
+      POSTGRES_HOST: db  # Usar nombre del servicio
+      POSTGRES_PORT: 5432  # Puerto interno del contenedor
+    ports:
+      - "8000:8080"  # Exponer el backend
     volumes:
       - ./backend:/app
-      - ./schools:/schools
+      - ./schools:/schools:ro
     command: uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload --log-level info
-
+    networks:
+      - pedra-network
 
   frontend:
     build: ./frontend
@@ -43,12 +47,15 @@ services:
     restart: always
     depends_on:
       - backend
-    expose:
-      - "8080"
+    ports:
+      - "8080:8080"  # ¡IMPORTANTE! Exponer el puerto del frontend
     volumes:
       - ./frontend:/app
-      - ./schools:/schools
+      - ./schools:/app/schools:ro  # Montar schools en /app/schools
+      - /app/node_modules  # Evitar sobrescribir node_modules
     command: ["node", "server.js"]
+    networks:
+      - pedra-network
 
   nginx:
     image: nginx:latest
@@ -61,6 +68,13 @@ services:
       - "80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./schools:/usr/share/nginx/html/schools:ro  # Servir schools desde nginx
+    networks:
+      - pedra-network
 
 volumes:
   db_data:
+
+networks:
+  pedra-network:
+    driver: bridge

@@ -1,3 +1,8 @@
+console.log('=== PEDRA VIEWER DEBUG ===');
+console.log('Cesium loaded:', typeof Cesium !== 'undefined');
+console.log('Viewer config:', window.viewerConfig);
+console.log('Cesium Ion token configured:', !!Cesium.Ion?.defaultAccessToken);
+
 import { createViewer, loadTileset, loadLinesFromJSON, enableLabelSeparation, addLabels } from './app.js';
 
 let allPositions;
@@ -8,20 +13,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  // Obtener configuración de window.viewerConfig (inyectado por el server)
   const config = window.viewerConfig || {};
-  const { port, block } = config;
-  if (!port) {
-    console.error('Falta port en viewerConfig');
+  const { school, sector, block } = config;
+  
+  if (!school || !sector || !block) {
+    console.error('Configuración faltante. La URL debe ser: /school/sector/block');
+    // Mostrar mensaje de error
+    document.getElementById('cesiumContainer').innerHTML = 
+      '<div style="color: white; padding: 20px; text-align: center; background: rgba(0,0,0,0.8);">' +
+      '<h2>URL incorrecta</h2>' +
+      '<p>Formato esperado: http://localhost/nombre-escuela/nombre-sector/nombre-bloque</p>' +
+      '<p>Ejemplo: http://localhost/costa-da-morte/mens/placas</p>' +
+      '</div>';
     return;
   }
-
   const viewer = createViewer("cesiumContainer");
 
   let labelData;
   let boundingSphere;
   try {
-    await loadTileset(viewer, port, block);
-    const result = await loadLinesFromJSON(viewer, port, block);
+    // Usar los parámetros de la URL en lugar de window.viewerConfig
+    await loadTileset(viewer, school, sector, block);
+    const result = await loadLinesFromJSON(viewer, school, sector, block);
     allPositions = result.allPositions;
     labelData = result.labelData;
   } catch (err) {
