@@ -1,7 +1,11 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from app.models.problem import Problem
+from app.models.block import Block
+from app.models.sector import Sector
+from app.models.school import School
 from app.database.connection import get_db
 
 router = APIRouter(tags=["Problems"])
@@ -39,3 +43,34 @@ async def get_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
         "block_id": str(problem.block_id)
     }
 
+@router.get("/{school}/{sector}/{block}/problems")
+async def get_problems(school: str, sector: str, block: str, db: AsyncSession = Depends(get_db)):
+    # Precargar problemas
+    result = await db.execute(
+        select(Block)
+        .options(selectinload(Block.problems))
+        .join(Block.sector)
+        .join(Sector.school)
+        .where(School.name == school)
+        .where(Sector.name == sector)
+        .where(Block.name == block)
+    )
+    block_obj = result.scalars().first()
+
+    if not block_obj:
+        raise HTTPException(status_code=404, detail="Block not found")
+
+    problems = [
+        {
+            "id": str(p.id),
+            "nombre": p.name,
+            "grado": p.grade,
+            "sitstart": p.sitstart,
+            "longitud": p.longitud,
+            "altura": p.altura,
+            "positions": p.positions,
+        }
+        for p in block_obj.problems
+    ]
+
+    return problems

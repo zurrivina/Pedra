@@ -69,21 +69,23 @@ export async function loadTileset(viewer, school, sector, block) {
 }
 
 /**
- * Carga líneas desde problems.json
+ * Carga líneas desde la API de problemas del backend
  */
 export async function loadLinesFromJSON(viewer, school, sector, block) {
   const allPositions = [];
   const lineEntities = [];
   const labelData = [];
-  const jsonUrl = `${modelsdir}/${school}/${sector}/${block}/problems.json`;
-  console.log('Loading lines from:', jsonUrl);
+  const apiUrl = `/api/v1/${school}/${sector}/${block}/problems`;  // URL de tu endpoint
+  console.log('Loading lines from API:', apiUrl);
 
   try {
-    const response = await fetch(jsonUrl);
+    const response = await fetch(apiUrl);
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
     const linesData = await response.json();
 
     linesData.forEach(line => {
+      if (!line.positions || !line.positions.length) return;
+
       const positions = line.positions.map(p =>
         Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.height)
       );
@@ -104,7 +106,7 @@ export async function loadLinesFromJSON(viewer, school, sector, block) {
       });
       lineEntities.push(entity);
 
-      let labelPos = positions[Math.floor(positions.length / 2)];
+      const labelPos = positions[Math.floor(positions.length / 2)];
       labelData.push({
         position: labelPos,
         nombre: line.nombre,
