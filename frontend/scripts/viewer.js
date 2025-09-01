@@ -1,77 +1,52 @@
-console.log('=== PEDRA VIEWER DEBUG ===');
-console.log('Cesium loaded:', typeof Cesium !== 'undefined');
-console.log('Viewer config:', window.viewerConfig);
-console.log('Cesium Ion token configured:', !!Cesium.Ion?.defaultAccessToken);
-
-import { createViewer, loadTileset, loadLinesFromJSON, enableLabelSeparation, addLabels } from './app.js';
-
-let allPositions;
+import { createViewer, loadTileset, loadLinesFromJSON, enableLabelSeparation, addLabels, loadConfig } from './app.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof Cesium === 'undefined') {
-    console.error('Cesium no se ha cargado correctamente');
+    console.error('Cesium no cargado');
     return;
   }
 
-  // Obtener configuración de window.viewerConfig (inyectado por el server)
   const config = window.viewerConfig || {};
   const { school, sector, block } = config;
-  
+
   if (!school || !sector || !block) {
-    console.error('Configuración faltante. La URL debe ser: /school/sector/block');
-    // Mostrar mensaje de error
-    document.getElementById('cesiumContainer').innerHTML = 
-      '<div style="color: white; padding: 20px; text-align: center; background: rgba(0,0,0,0.8);">' +
-      '<h2>URL incorrecta</h2>' +
-      '<p>Formato esperado: http://localhost/nombre-escuela/nombre-sector/nombre-bloque</p>' +
-      '<p>Ejemplo: http://localhost/costa-da-morte/mens/placas</p>' +
-      '</div>';
+    document.getElementById('cesiumContainer').innerHTML = `
+      <div style="color:white; padding:20px; text-align:center; background:rgba(0,0,0,0.8)">
+        <h2>URL incorrecta</h2>
+        <p>Formato esperado: /school/sector/block</p>
+      </div>`;
     return;
   }
-  const viewer = createViewer("cesiumContainer");
+  // Cargar configuración desde backend
+  await loadConfig();
 
-  let labelData;
-  let boundingSphere;
+  const viewer = createViewer('cesiumContainer');
+
+  let labelData = [];
+  let allPositions = [];
   try {
-    // Usar los parámetros de la URL en lugar de window.viewerConfig
     await loadTileset(viewer, school, sector, block);
     const result = await loadLinesFromJSON(viewer, school, sector, block);
     allPositions = result.allPositions;
     labelData = result.labelData;
   } catch (err) {
-    console.error("Error cargando datos:", err);
+    console.error('Error cargando datos:', err);
   }
 
   enableLabelSeparation(viewer);
 
-  // Inicializar todas las líneas con material verde base y ancho 4
-  viewer.entities.values.forEach(e => {
-    if (e.polyline && e.customAttributes?.type === 'line') {
-      e.polyline.material = new Cesium.PolylineGlowMaterialProperty({
-        glowPower: 0.3,
-        color: new Cesium.Color(0, 1.0, 0, 1.0) // verde intenso
-      });
-      e.polyline.width = 4;
-    }
-  });
-
-  // Hacer zoom a todas las líneas con inclinación y cargar labels después del vuelo
   if (allPositions.length > 0) {
-    boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
+    const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
     viewer.camera.flyToBoundingSphere(boundingSphere, {
       duration: 1,
       offset: new Cesium.HeadingPitchRange(
-        Cesium.Math.toRadians(0),   // Heading (0 = norte)
-        Cesium.Math.toRadians(-35), // Pitch (ángulo hacia abajo)
-        boundingSphere.radius * 5.0 // Rango (distancia)
+        Cesium.Math.toRadians(0),
+        Cesium.Math.toRadians(-35),
+        boundingSphere.radius * 5
       ),
-      complete: function() {
-        // Añadir los labels solo cuando el vuelo de la cámara termina
-        addLabels(viewer, labelData);
-      }
+      complete: () => addLabels(viewer, labelData)
     });
   } else {
-    // Si no hay líneas, añadir los labels directamente
     addLabels(viewer, labelData);
   }
 

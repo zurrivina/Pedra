@@ -27,7 +27,12 @@ from app.models.problem import Problem
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG) 
 
-BASE_PATH = "/schools"
+
+# with open("../config", "r") as f:
+#     data = json.load(f)
+#     BASE_PATH = data["modelsdir"]
+
+BASE_PATH = "/3dmodels"
 
 def ecef_to_geodetic(x, y, z):
     """Convierte coordenadas ECEF a (lat, lon, alt) WGS84."""
@@ -288,6 +293,7 @@ async def sync_problems_from_files(db: AsyncSession):
                         sitstart = item.get("sitstart")
                         longitud = item.get("longitud")
                         altura = item.get("altura")
+                        positions = item.get("positions")
 
                         # Evitar duplicados: comprobar si ya existe problema con mismo nombre y bloque
                         existing_problem = await db.execute(
@@ -304,6 +310,7 @@ async def sync_problems_from_files(db: AsyncSession):
                             sitstart=sitstart,
                             longitud=longitud,
                             altura=altura,
+                            positions=positions
                         )
                         db.add(problem)
                         bloque_nuevos.append(name)

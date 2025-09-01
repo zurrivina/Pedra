@@ -11,6 +11,9 @@ setup:
 start: setup
 	docker compose up --build
 
+.PHONY: restart-frontend
+restart-frontend: 
+	docker compose restart frontend
 
 .PHONY: backend-only
 backend-only:
@@ -53,7 +56,6 @@ logs:
 status:
 	docker compose ps
 
-# Reset completo de Alembic (elimina historial)
 .PHONY: alembic-reset
 alembic-reset:
 	rm -rf alembic/versions/*
@@ -61,8 +63,6 @@ alembic-reset:
 	docker compose exec backend poetry run alembic revision --autogenerate -m "initial"
 	docker compose exec backend poetry run alembic upgrade head
 
-
-# Limpiar volúmenes de docker
 .PHONY: docker-clean
 docker-clean:
 	docker compose down -v

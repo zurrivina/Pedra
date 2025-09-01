@@ -18,8 +18,7 @@ async def list_problems(db: AsyncSession = Depends(get_db)):
             "sitstart": p.sitstart,
             "longitud": p.longitud,
             "altura": p.altura,
-            "block_id": str(p.block_id),
-            "block_name": str(p.block_name)
+            "block_id": str(p.block_id)
         }
         for p in problems
     ]
@@ -37,6 +36,6 @@ async def get_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
         "sitstart": problem.sitstart,
         "longitud": problem.longitud,
         "altura": problem.altura,
-        "block_id": str(problem.block_id),
-        "block_name": str(problem.block_name)
+        "block_id": str(problem.block_id)
     }
+

@@ -74,13 +74,3 @@ async def get_block(block_id: str, db: AsyncSession = Depends(get_db)):
             for p in block.problems
         ]
     }
-
-
-@router.post("/blocks/sync")
-async def sync_blocks(db: AsyncSession = Depends(get_db)):
-    """Sincroniza la DB con los directorios de archivos"""
-    nuevos = await sync_blocks_from_files(db)
-    return {
-        "message": "Sincronización completada",
-        "nuevos_bloques": nuevos
-    }

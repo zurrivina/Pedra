@@ -8,7 +8,7 @@ const app = express();
 app.use('/public', express.static('public'));
 app.use('/scripts', express.static('scripts'));
 app.use('/styles', express.static('styles'));
-app.use('/schools', express.static('schools'));
+app.use('/3dmodels', express.static(path.resolve('/3dmodels')));
 
 // Middleware para agregar base path a todas las respuestas
 app.use((req, res, next) => {
@@ -36,34 +36,33 @@ app.get('/:school/:sector/:block', (req, res) => {
     
     const htmlPath = path.join(__dirname, 'public', 'template.html');
     
-        fs.readFile(htmlPath, 'utf8', (err, data) => {
-            if (err) {
-                console.error('Error reading HTML file:', err);
-                return res.status(500).send('Error loading viewer');
-            }
+    fs.readFile(htmlPath, 'utf8', (err, data) => {
+        if (err) {
+            console.error('Error reading HTML file:', err);
+            return res.status(500).send('Error loading viewer');
+        }
 
-            // Reemplazar los placeholders en el HTML
-            let modifiedHtml = data
-                .replace(/{{school}}/g, school)
-                .replace(/{{sector}}/g, sector)
-                .replace(/{{block}}/g, block);
+        let modifiedHtml = data
+            .replace(/{{school}}/g, school)
+            .replace(/{{sector}}/g, sector)
+            .replace(/{{block}}/g, block);
 
-            // Inyectar la config JS
-            modifiedHtml = modifiedHtml.replace(
-                '</head>',
-                `<script>
-                    window.viewerConfig = {
-                        school: "${school}",
-                        sector: "${sector}", 
-                        block: "${block}"
-                    };
-                </script>
-                </head>`
-            );
+        modifiedHtml = modifiedHtml.replace(
+            '</head>',
+            `<script>
+                window.viewerConfig = {
+                    school: "${school}",
+                    sector: "${sector}", 
+                    block: "${block}"
+                };
+            </script>
+            </head>`
+        );
 
-            res.send(modifiedHtml);
-        });
+        res.send(modifiedHtml);
+    });
 });
+
 
 // Ruta de healthcheck
 app.get('/health', (req, res) => {

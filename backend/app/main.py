@@ -3,6 +3,7 @@ import time
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from app.database.connection import engine, AsyncSessionLocal, Base, get_db
 import app.api.v1 as api_pedra
 from app.settings.config import settings
@@ -14,12 +15,16 @@ from sqlalchemy import select
 from app.models.school import School
 from app.models.sector import Sector
 from app.models.block import Block
+import json
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+with open(os.path.join(os.path.dirname(__file__), '../config.json')) as f:
+    config = json.load(f)
 
 app = FastAPI(
     title=settings.app_name,
@@ -69,14 +74,20 @@ async def api_update_all(db: AsyncSession = Depends(get_db)):
     Actualiza todos los bloques y problemas leyendo los directorios de 3DTiles.
     """
     return await update(db)
+@app.get("/config")
+def get_config():
+    return JSONResponse({
+        "modelsdir": config["modelsdir"]
+    })
+
 
 # Montar directorios estáticos con verificación
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-schools_dir = os.path.join(base_dir, 'schools')
+schools_dir = os.path.join(base_dir, config["modelsdir"])
 frontend_dir = os.path.join(base_dir, 'frontend')
 
 if os.path.exists(schools_dir):
-    app.mount("/schools", StaticFiles(directory=schools_dir), name="schools")
+    app.mount("/3dmodels", StaticFiles(directory=schools_dir), name="3dmodels")
     logger.info(f"Directorio schools montado: {schools_dir}")
 else:
     logger.warning(f"Directorio schools no encontrado: {schools_dir}")

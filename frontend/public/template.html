@@ -17,23 +17,5 @@
     };
   </script>
   <script type="module" src="../scripts/viewer.js"></script>
-  <script>
-console.log('=== DEBUG CESIUM ===');
-console.log('Cesium defined:', typeof Cesium !== 'undefined');
-console.log('Cesium version:', Cesium?.VERSION);
-console.log('Ion token set:', !!Cesium?.Ion?.defaultAccessToken);
-
-// Test básico de Cesium
-if (typeof Cesium !== 'undefined') {
-    try {
-        const testViewer = new Cesium.Viewer(document.createElement('div'));
-        console.log('✅ Cesium funciona');
-    } catch (error) {
-        console.error('❌ Error en Cesium:', error);
-    }
-} else {
-    console.error('❌ Cesium NO está definido');
-}
-</script>
 </body>
 </html>
