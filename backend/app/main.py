@@ -49,6 +49,14 @@ async def startup():
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Tablas creadas o ya existentes")
 
+    # Ejecutar update directamente al iniciar la app
+    async with AsyncSessionLocal() as db:
+        try:
+            await update(db)
+            logger.info("Update ejecutado correctamente al iniciar la app.")
+        except Exception as e:
+            logger.error(f"Error al ejecutar update en el arranque: {e}")
+
 @app.on_event("shutdown")
 async def shutdown():
     logger.info("Aplicación cerrándose...")
