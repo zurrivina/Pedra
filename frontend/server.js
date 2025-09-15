@@ -34,7 +34,7 @@ app.get('/:school/:sector/:block', (req, res) => {
     
     console.log(`Serving viewer for: ${school}/${sector}/${block}`);
     
-    const htmlPath = path.join(__dirname, 'public', 'template.html');
+    const htmlPath = path.join(__dirname, 'public', 'block-template.html');
     
     fs.readFile(htmlPath, 'utf8', (err, data) => {
         if (err) {
@@ -62,6 +62,42 @@ app.get('/:school/:sector/:block', (req, res) => {
         res.send(modifiedHtml);
     });
 });
+
+// Ruta para servir el editor basado en school/sector/block
+app.get('/editor/:school/:sector/:block', (req, res) => {
+    const { school, sector, block } = req.params;
+    
+    console.log(`Serving editor for: ${school}/${sector}/${block}`);
+    
+    const htmlPath = path.join(__dirname, 'public', 'block-editor.html');
+    
+    fs.readFile(htmlPath, 'utf8', (err, data) => {
+        if (err) {
+            console.error('Error reading HTML file:', err);
+            return res.status(500).send('Error loading viewer');
+        }
+
+        let modifiedHtml = data
+            .replace(/{{school}}/g, school)
+            .replace(/{{sector}}/g, sector)
+            .replace(/{{block}}/g, block);
+
+        modifiedHtml = modifiedHtml.replace(
+            '</head>',
+            `<script>
+                window.viewerConfig = {
+                    school: "${school}",
+                    sector: "${sector}", 
+                    block: "${block}"
+                };
+            </script>
+            </head>`
+        );
+
+        res.send(modifiedHtml);
+    });
+});
+
 
 
 // Ruta de healthcheck

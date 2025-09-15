@@ -1,6 +1,7 @@
-import { createViewer, loadTileset, loadLinesFromJSON } from './app.js';
+import { createViewer, loadTileset, loadLinesFromDb, loadConfig } from './app.js';
 
 let allPositions;
+let tileset;
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof Cesium === 'undefined') {
@@ -9,17 +10,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const config = window.viewerConfig || {};
-  const { port, block } = config;
-  if (!port) {
-    console.error('Falta port en viewerConfig');
+  const { school, sector, block } = config; // Changed to match your backend
+  if (!school || !sector || !block) {
+    console.error('Faltan parámetros en viewerConfig:', config);
     return;
   }
+
+  // First load the configuration
+  try {
+    await loadConfig();
+    console.log('Configuración cargada correctamente');
+  } catch (err) {
+    console.error('Error cargando configuración:', err);
+    return;
+  }
+
 
   const viewer = createViewer("cesiumContainer");
 
   try {
-    await loadTileset(viewer, port, block);
-    allPositions = await loadLinesFromJSON(viewer,block);
+    // Update loadTileset to use the correct parameters
+    tileset = await loadTileset(viewer, school, sector, block);
+    allPositions = await loadLinesFromDb(viewer, school, sector, block);
   } catch (err) {
     console.error("Error cargando datos:", err);
   }
@@ -450,18 +462,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     // =========================
     // Carga inicial de JSON y líneas
     // =========================
-    const savedLines = await loadLinesFromJSON(viewer, block);
+    const savedLines = await loadLinesFromDb(viewer, school, sector, block);
     linesData = [];
 
     savedLines.forEach(lineData => {
-    const entity = addLineFromData(lineData);
-    linesData.push(entity);
+        const entity = addLineFromData(lineData);
+        linesData.push(entity);
     });
-    
 
-    // Selecciona la última línea para mostrar su info en el panel
-    if (linesData.length > 0) {
+  // Selecciona la última línea para mostrar su info en el panel
+  if (linesData.length > 0) {
     selectEntity(linesData[linesData.length - 1]);
     updateLinesData();
-    }
+  }
+
+  // Add vertex editing capability
+  enableVertexEditing();
 });

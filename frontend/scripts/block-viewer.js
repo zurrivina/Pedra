@@ -1,4 +1,4 @@
-import { createViewer, loadTileset, loadLinesFromJSON, enableLabelSeparation, addLabels, loadConfig } from './app.js';
+import { createViewer, loadTileset, loadLinesFromDb, enableLabelSeparation, addLabels, loadConfig } from './app.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof Cesium === 'undefined') {
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let allPositions = [];
   try {
     await loadTileset(viewer, school, sector, block);
-    const result = await loadLinesFromJSON(viewer, school, sector, block);
+    const result = await loadLinesFromDb(viewer, school, sector, block);
     allPositions = result.allPositions;
     labelData = result.labelData;
   } catch (err) {

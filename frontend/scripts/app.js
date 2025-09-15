@@ -71,7 +71,7 @@ export async function loadTileset(viewer, school, sector, block) {
 /**
  * Carga líneas desde la API de problemas del backend
  */
-export async function loadLinesFromJSON(viewer, school, sector, block) {
+export async function loadLinesFromDb(viewer, school, sector, block) {
   const allPositions = [];
   const lineEntities = [];
   const labelData = [];
