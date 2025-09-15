@@ -73,6 +73,9 @@ map.on('singleclick', function(evt) {
         });
         sectorsSource.addFeatures(features);
       });
+  // TODO: añadir puntos en los bloques
+  // TODO: click en bloque, abrir popup con info del bloque
+  // TODO: en el popup, añadir boton con enlace a la página del bloque
   } else {
     // Si se hace click fuera de una escuela, limpiar sectores
     sectorsSource.clear();
