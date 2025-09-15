@@ -4,3 +4,7 @@
 */*.pyc
 **/__pycache__/
 **/*.pyc
+backend/app/__pycache__/
+backend/app/api/v1/__pycache__/
+frontend/node_modules/
+*.lock
