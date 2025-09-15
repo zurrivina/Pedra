@@ -31,22 +31,17 @@ app.use((req, res, next) => {
 // Ruta para servir el viewer basado en school/sector/block
 app.get('/:school/:sector/:block', (req, res) => {
     const { school, sector, block } = req.params;
-    
     console.log(`Serving viewer for: ${school}/${sector}/${block}`);
-    
-    const htmlPath = path.join(__dirname, 'public', 'block-template.html');
-    
+    const htmlPath = path.join(__dirname, 'public', 'block-viewer.html');
     fs.readFile(htmlPath, 'utf8', (err, data) => {
         if (err) {
             console.error('Error reading HTML file:', err);
             return res.status(500).send('Error loading viewer');
         }
-
         let modifiedHtml = data
             .replace(/{{school}}/g, school)
             .replace(/{{sector}}/g, sector)
             .replace(/{{block}}/g, block);
-
         modifiedHtml = modifiedHtml.replace(
             '</head>',
             `<script>
@@ -58,7 +53,6 @@ app.get('/:school/:sector/:block', (req, res) => {
             </script>
             </head>`
         );
-
         res.send(modifiedHtml);
     });
 });
@@ -98,6 +92,17 @@ app.get('/editor/:school/:sector/:block', (req, res) => {
     });
 });
 
+// Ruta para servir el mapa de escuelas y sectores
+app.get('/map', (req, res) => {
+    const htmlPath = path.join(__dirname, 'public', 'map.html');
+    fs.readFile(htmlPath, 'utf8', (err, data) => {
+        if (err) {
+            console.error('Error reading map HTML:', err);
+            return res.status(500).send('Error loading map');
+        }
+        res.send(data);
+    });
+});
 
 
 // Ruta de healthcheck
