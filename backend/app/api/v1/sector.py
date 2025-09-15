@@ -1,47 +1,85 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+from geoalchemy2 import functions as geofunc
+import traceback
 from app.models.sector import Sector
 from app.database.connection import get_db
+from app.services.utils import wkt_to_geojson
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger(__name__)
+
 
 router = APIRouter(tags=["Sectors"])
 
+
 @router.get("/sectors")
-async def list_sectors(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Sector))
-    sectors = result.scalars().all()
-    return [
-        {
-            "id": str(s.id),
-            "name": s.name,
-            "school_id": str(s.school_id),
-            "school_name": s.school.name if s.school else None,
-            "area": str(s.area) if s.area else None,
-            "blocks": [{"id": str(b.id), "name": b.name} for b in s.blocks]
+async def list_schools(db: AsyncSession = Depends(get_db)):
+    try:
+        result = await db.execute(
+            select(Sector).options(selectinload(Sector.blocks))
+        )
+        sectors = result.scalars().all()
+
+        data = []
+        for s in sectors:
+
+            data.append({
+                "id": str(s.id),
+                "name": s.name,
+                "school_id": str(s.school_id),
+                "blocks": [{"id": str(block.id), "name": block.name} for block in s.blocks]
+            })
+
+        return data
+
+    except Exception as e:
+        logger.error(f"Error obteniendo sectores: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+    
+@router.get("/schools/{school_id}/sectors/geojson")
+async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)):
+    try:
+        result = await db.execute(
+            select(
+                Sector.id,
+                Sector.name,
+                Sector.school_id,
+                geofunc.ST_AsText(Sector.area).label("area")
+            ).where(Sector.school_id == school_id)
+        )
+        rows = result.all()
+
+        features = []
+        for row in rows:
+            if not row.area:
+                geometry = None
+            else:
+                geometry = wkt_to_geojson(row.area)
+
+            features.append({
+                "type": "Feature",
+                "geometry": geometry,
+                "properties": {
+                    "id": str(row.id),
+                    "name": row.name,
+                    "school_id": str(row.school_id),
+                }
+            })
+
+        return {
+            "type": "FeatureCollection",
+            "features": features
         }
-        for s in sectors
-    ]
 
-
-@router.get("/sector/{sector_id}")
-async def get_sector(sector_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Sector).where(Sector.id == sector_id))
-    sector = result.scalar_one_or_none()
-    if not sector:
-        raise HTTPException(status_code=404, detail="Sector not found")
-
-    return {
-        "id": str(sector.id),
-        "name": sector.name,
-        "school_id": str(sector.school_id),
-        "school_name": sector.school.name if sector.school else None,
-        "area": str(sector.area) if sector.area else None,
-        "blocks": [
-            {
-                "id": str(b.id),
-                "name": b.name,
-                "point": str(b.point) if b.point else None
-            }
-            for b in sector.blocks
-        ]
-    }
+    except Exception as e:
+        logger.error(f"Error obteniendo sectores para la escuela {school_id}: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
