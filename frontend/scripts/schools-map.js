@@ -65,7 +65,7 @@ map.on('singleclick', function(evt) {
     overlay.setPosition(evt.coordinate);
     // Cargar sectores de la escuela seleccionada
     sectorsSource.clear();
-    fetch(`/api/v1/${props.id}/sectors/geojson`)
+    fetch(`/api/v1/schools/${props.id}/sectors/geojson`)
       .then(r => r.json())
       .then(geojson => {
         const features = new ol.format.GeoJSON().readFeatures(geojson, {
