@@ -44,18 +44,21 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup():
     logger.info("Aplicación iniciando...")
-    # Crear tablas si no existen
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Tablas creadas o ya existentes")
 
-    # Ejecutar update directamente al iniciar la app
-    async with AsyncSessionLocal() as db:
-        try:
-            await update(db)
-            logger.info("Update ejecutado correctamente al iniciar la app.")
-        except Exception as e:
-            logger.error(f"Error al ejecutar update en el arranque: {e}")
+    if config.get("updateGeometries", False):
+        buffer_meters = config.get("geometriesBuffer", 5)
+        async with AsyncSessionLocal() as db:
+            try:
+                await update(db, buffer_meters=buffer_meters)
+                logger.info(f"Update ejecutado correctamente al iniciar la app con buffer {buffer_meters}m.")
+            except Exception as e:
+                logger.error(f"Error al ejecutar update en el arranque: {e}")
+    else:
+        logger.info("Salto actualización de geometrías por configuración en config.json.")
 
 @app.on_event("shutdown")
 async def shutdown():

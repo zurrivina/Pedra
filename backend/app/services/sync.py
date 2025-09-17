@@ -28,11 +28,13 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG) 
 
 
-# with open("../config", "r") as f:
-#     data = json.load(f)
-#     BASE_PATH = data["modelsdir"]
+config_path = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), '..', '..', 'config.json')
+)
+with open(config_path, "r") as f:
+    data = json.load(f)
+    BASE_PATH = data["modelsdir"]
 
-BASE_PATH = "/3dmodels"
 
 def ecef_to_geodetic(x, y, z):
     """Convierte coordenadas ECEF a (lat, lon, alt) WGS84."""
@@ -72,7 +74,7 @@ def get_center_from_tileset(tileset_path: str):
         logger.error(f"Error leyendo {tileset_path}: {e}")
         return 0.0, 0.0
 
-def calculate_convex_hull_area(points: list, buffer_meters: float = 15):
+def calculate_convex_hull_area(points: list, buffer_meters: float = 5):
     """
     Recibe lista de shapely Points en coordenadas WGS84 (lon, lat),
     calcula convex hull y agrega buffer en metros.
@@ -327,7 +329,7 @@ async def sync_problems_from_files(db: AsyncSession):
 
     return nuevos
 
-async def update(db: AsyncSession):
+async def update(db: AsyncSession, buffer_meters: float = 5):
     """
     Actualiza escuelas, sectores, bloques y problemas según la estructura de directorios
     y calcula áreas de sectores y escuelas usando convex hull + buffer.
@@ -373,7 +375,7 @@ async def update(db: AsyncSession):
         print(f"  Total puntos para sector {sector.name}: {len(points)}")
         
         if points:
-            hull = calculate_convex_hull_area(points, buffer_meters=100)
+            hull = calculate_convex_hull_area(points, buffer_meters=buffer_meters)
             if hull:
                 sector.area = WKTElement(hull.wkt, srid=4326)
                 print(f"  Área calculada para {sector.name}: {hull.wkt[:100]}...")
@@ -415,7 +417,7 @@ async def update(db: AsyncSession):
         if points:
             # Convertir coordenadas a Points
             point_objects = [Point(lon, lat) for lon, lat in points]
-            hull = calculate_convex_hull_area(point_objects, buffer_meters=100)
+            hull = calculate_convex_hull_area(point_objects, buffer_meters=buffer_meters)
             
             if hull:
                 school.area = WKTElement(hull.wkt, srid=4326)
