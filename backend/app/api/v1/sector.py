@@ -44,7 +44,7 @@ async def list_schools(db: AsyncSession = Depends(get_db)):
         logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail="Error interno del servidor")
     
-@router.get("{school_id}/sectors/geojson")
+@router.get("/{school_id}/sectors/geojson")
 async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(
