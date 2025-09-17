@@ -44,7 +44,7 @@ async def list_schools(db: AsyncSession = Depends(get_db)):
         logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail="Error interno del servidor")
     
-@router.get("/schools/{school_id}/sectors/geojson")
+@router.get("{school_id}/sectors/geojson")
 async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(
@@ -59,10 +59,10 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
 
         features = []
         for row in rows:
-            if not row.area:
+            try:
+                geometry = wkt_to_geojson(row[3])
+            except:
                 geometry = None
-            else:
-                geometry = wkt_to_geojson(row.area)
 
             features.append({
                 "type": "Feature",
