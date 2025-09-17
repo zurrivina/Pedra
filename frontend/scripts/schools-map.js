@@ -137,16 +137,21 @@ map.on('singleclick', function(evt) {
 
 // Click en bloque, abrir popup con info del bloque
 map.on('singleclick', function(evt) {
-    const blockFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === blocksLayer});
-    if (blockFeature) {
-        const props = blockFeature.getProperties();
-        
-        // Construir contenido del popup
-        popupContent.innerHTML = `
-            <b>Bloque:</b> ${props.name || 'Sin nombre'}<br>
-            <b>ID:</b> ${props.id || 'N/A'}
-            <a href="/blocks/${props.id}" class="block-button">Ver detalles del bloque</a>
-        `;
-        overlay.setPosition(evt.coordinate);
-    }
+  const schoolFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === schoolsLayer});
+  const sectorFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === sectorsLayer});
+  const blockFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === blocksLayer});
+
+  if (blockFeature) {
+    const schoolProps = schoolFeature.getProperties();
+    const sectorProps = sectorFeature.getProperties();
+    const blockProps = blockFeature.getProperties();
+    
+    // Construir contenido del popup
+    popupContent.innerHTML = `
+        <b>Bloque:</b> ${blockProps.name || 'Sin nombre'}<br>
+        <b>ID:</b> ${blockProps.id || 'N/A'}
+        <a href="/${schoolProps.name}/${sectorProps.name}/${blockProps.name}" class="block-button" target="_blank" rel="noopener noreferrer">Ver modelo 3D</a>
+    `;
+    overlay.setPosition(evt.coordinate);
+  }
 });
