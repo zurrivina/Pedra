@@ -11,18 +11,20 @@ RUN apt-get update && apt-get install -y \
 RUN pip install poetry
 RUN poetry config virtualenvs.create false
 
-# Copiar dependencias primero
+# Copiar SOLO los archivos de configuración de Poetry
 COPY pyproject.toml poetry.lock* ./
-RUN poetry install --without dev --no-interaction --no-ansi
 
-# Copiar código
+# Instalar dependencias SIN instalar el proyecto actual
+RUN poetry install --without dev --no-interaction --no-ansi --no-root
+
+# Ahora copiar todo el código
 COPY . .
 
 # Hacer ejecutable
 RUN chmod +x entrypoint.sh
 
-# Puerto para Render (importante)
+# Puerto para Render
 EXPOSE 10000
 
-# Usar el entrypoint modificado
+# Usar el entrypoint
 CMD ["./entrypoint.sh"]

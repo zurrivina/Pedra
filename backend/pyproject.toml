@@ -2,7 +2,7 @@
 name = "pedra"
 version = "0.1.0"
 description = ""
-authors = ["Victor Navarro Zurriaga"]
+authors = ["Victor Navarro Zurriaga vicnavzu@gmail.com"]
 license = "GPLv3"
 packages = [{ include = "app" }]
 
