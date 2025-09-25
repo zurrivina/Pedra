@@ -1,6 +1,5 @@
 import asyncio
 from logging.config import fileConfig
-
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
@@ -13,8 +12,14 @@ from app import models  # Importa todos los modelos para autogenerate
 config = context.config
 fileConfig(config.config_file_name)
 
-# Usamos la URL de settings
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Normalizamos la URL para soportar asyncpg
+database_url = settings.database_url
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql+asyncpg://", 1)
+elif database_url.startswith("postgresql://") and "+asyncpg" not in database_url:
+    database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+config.set_main_option("sqlalchemy.url", database_url)
 
 # Metadatos de los modelos
 target_metadata = Base.metadata
