@@ -2,28 +2,30 @@
 set -e
 
 echo "🔍 Iniciando aplicación en Render"
-echo "=== DEBUG INFO ==="
-echo "PORT: $PORT"
-echo "DATABASE_URL: ${DATABASE_URL:0:60}..."
-echo "PWD: $(pwd)"
-echo "LS: $(ls -la)"
-echo "=================="
-# Verificación rápida de la URL
+echo "📊 PORT: $PORT"
+
+# Verificar DATABASE_URL
 if [ -z "$DATABASE_URL" ]; then
     echo "❌ ERROR: DATABASE_URL no configurada"
     exit 1
 fi
 
-# Verificar que estamos usando el usuario correcto
-if echo "$DATABASE_URL" | grep -q "postgresql://postgres:"; then
-    echo "❌ ERROR: Estás usando el usuario 'postgres' en lugar de 'pedra'"
-    echo "💡 Corrige la DATABASE_URL en Render Dashboard"
-    exit 1
-fi
+# Mostrar parte de la URL de forma compatible
+echo "🔗 DATABASE_URL configurada"
 
-echo "✅ DATABASE_URL configurada correctamente"
+# Ejecutar script Python para mostrar detalles
+python3 -c "
+import os
+db_url = os.getenv('DATABASE_URL')
+if db_url:
+    print('📊 Longitud URL:', len(db_url))
+    parts = db_url.split('@')
+    if len(parts) > 1:
+        print('🌐 Host:', parts[1])
+else:
+    print('❌ DATABASE_URL vacía')
+"
 
-# Verificación de conexión simple y directa
 echo "🔄 Verificando conexión a la DB..."
 python3 check_connection.py
 

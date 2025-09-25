@@ -22,6 +22,7 @@ COPY . .
 
 # Hacer ejecutable
 RUN chmod +x entrypoint.sh
+RUN chmod +x check_connection.py
 
 # Puerto para Render
 EXPOSE 10000
