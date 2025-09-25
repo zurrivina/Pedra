@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Instala dependencias de producción
-RUN npm ci --only=production
+RUN npm install --only=production
 
 # Copia el resto del código
 COPY . .
