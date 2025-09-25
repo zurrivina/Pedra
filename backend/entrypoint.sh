@@ -1,32 +1,50 @@
 #!/bin/sh
 set -e
 
-# Esperar a la DB (adaptado para Render)
-if [ -n "$RENDER" ]; then
-    echo "🚀 Entorno Render detectado"
-    # Parsear DATABASE_URL si es necesario
-    if [ -n "$DATABASE_URL" ]; then
-        # Extraer host, port, user de DATABASE_URL
-        DB_HOST=$(echo $DATABASE_URL | sed 's/.*@\([^:]*\):.*/\1/')
-        DB_PORT=$(echo $DATABASE_URL | sed 's/.*:\([0-9]*\)\/.*/\1/')
-        DB_USER=$(echo $DATABASE_URL | sed 's/.*\/\/\([^:]*\):.*/\1/')
-        
-        until pg_isready -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER"; do
-            echo "Esperando a PostgreSQL..."
-            sleep 2
-        done
-    fi
+echo "🔍 Iniciando en Render..."
+echo "📊 PORT: $PORT"
+echo "🔗 DATABASE_URL: ${DATABASE_URL:0:60}..."
+
+# En Render, la DB debería estar en la misma red interna
+# Usamos un método más simple para verificar
+if [ -n "$DATABASE_URL" ]; then
+    echo "🔄 Verificando conexión a la DB..."
+    
+    # Método 1: Usar Python/psycopg2 (más confiable)
+    python3 -c "
+import os
+import time
+import psycopg2
+from urllib.parse import urlparse
+
+db_url = os.getenv('DATABASE_URL')
+print(f'🔗 Conectando a DB...')
+
+for i in range(5):
+    try:
+        conn = psycopg2.connect(db_url, connect_timeout=5)
+        cur = conn.cursor()
+        cur.execute('SELECT 1;')
+        result = cur.fetchone()
+        cur.close()
+        conn.close()
+        print('✅ DB conectada correctamente')
+        break
+    except Exception as e:
+        if i < 4:
+            print(f'⏳ Intento {i+1}/5: {e}')
+            time.sleep(3)
+        else:
+            print('❌ No se pudo conectar a la DB después de 5 intentos')
+            print('💡 Continuando sin verificación de DB...')
+"
 else
-    echo "🏠 Entorno local detectado"
-    until pg_isready -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}"; do
-        sleep 2
-    done
+    echo "❌ DATABASE_URL no configurada"
+    exit 1
 fi
 
-echo "✅ DB lista, corriendo migraciones..."
+echo "📦 Ejecutando migraciones..."
 poetry run alembic upgrade head
 
-echo "🚀 Arrancando Uvicorn en puerto: ${PORT:-8080}"
-
-# ¡IMPORTANTE! Usar $PORT en Render, 8080 en local
-gunicorn -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:${PORT:-8080} --workers 1 --timeout 120
+echo "🚀 Iniciando aplicación FastAPI..."
+exec poetry run gunicorn -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
