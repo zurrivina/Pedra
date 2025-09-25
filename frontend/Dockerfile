@@ -1,4 +1,4 @@
-FROM node:20
+FROM node:20-alpine
 
 # Crea el directorio de trabajo
 WORKDIR /app
@@ -6,8 +6,8 @@ WORKDIR /app
 # Copia package.json y package-lock.json
 COPY package*.json ./
 
-# Instala dependencias
-RUN npm install
+# Instala dependencias de producción
+RUN npm ci --only=production
 
 # Copia el resto del código
 COPY . .
