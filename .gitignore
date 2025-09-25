@@ -1,4 +1,4 @@
-# 3dmodels/*
+3dmodels/*
 */__pycache__/
 */*.pyc
 **/__pycache__/
