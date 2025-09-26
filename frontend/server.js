@@ -104,25 +104,13 @@ app.get('/', (req, res) => {
     });
 });
 
-
 // Ruta de healthcheck
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'frontend' });
 });
 
-// Endpoint proxy para la API del backend
-app.get('/api/v1/:path(*)', async (req, res) => {
-    try {
-        const apiPath = req.params.path; // captura todo después de /api/v1/
-        const queryString = req.originalUrl.split('?')[1];
-        const url = `${BACKEND_URL}/api/v1/${apiPath}${queryString ? '?' + queryString : ''}`;
-
-        const response = await axios.get(url);
-        res.json(response.data);
-    } catch (err) {
-        console.error('Error proxying request to backend:', err.message);
-        res.status(err.response?.status || 500).json({ error: err.message });
-    }
+app.get('/backend', (req, res) => {
+    res.json({ backend: process.env.BACKEND_URL || 'http://localhost:5000' });
 });
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:5000';
