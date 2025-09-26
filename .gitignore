@@ -5,7 +5,9 @@
 **/*.pyc
 backend/app/__pycache__/
 backend/app/api/v1/__pycache__/
+backend/3dmodels
 frontend/node_modules/
+frontend/3dmodels
 *.lock
 frontend/package-lock.json
 frontend/.package-lock.json
