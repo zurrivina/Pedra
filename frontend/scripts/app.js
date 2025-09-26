@@ -6,7 +6,7 @@ let modelsdir = null;
  */
 export async function loadConfig() {
   try {
-    const response = await fetch('/api/config');
+    const response = await fetch('${BACKEND_URL}/api/config');
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
     const config = await response.json();
     modelsdir = config.modelsdir;
@@ -75,7 +75,7 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
   const allPositions = [];
   const lineEntities = [];
   const labelData = [];
-  const apiUrl = `/api/v1/${school}/${sector}/${block}/problems`;  // URL de tu endpoint
+  const apiUrl = `${BACKEND_URL}/api/v1/${school}/${sector}/${block}/problems`;  // URL de tu endpoint
   console.log('Loading lines from API:', apiUrl);
 
   try {

@@ -74,7 +74,7 @@ closer.onclick = function() {
 };
 
 // Cargar escuelas al iniciar
-fetch('/api/v1/schools/geojson')
+fetch('${BACKEND_URL}/api/v1/schools/geojson')
   .then(r => r.json())
   .then(geojson => {
     const features = new ol.format.GeoJSON().readFeatures(geojson, {
@@ -97,7 +97,7 @@ map.on('singleclick', function(evt) {
         sectorsSource.clear();
         blocksSource.clear(); 
         
-        fetch(`/api/v1/${props.id}/sectors/geojson`)
+        fetch(`${BACKEND_URL}/api/v1/${props.id}/sectors/geojson`)
             .then(r => r.json())
             .then(geojson => {
                 const features = new ol.format.GeoJSON().readFeatures(geojson, {
@@ -124,7 +124,7 @@ map.on('singleclick', function(evt) {
         // Cargar bloques del sector seleccionado
         blocksSource.clear();
         
-        fetch(`/api/v1/${props.id}/blocks/geojson`)
+        fetch(`${BACKEND_URL}/api/v1/${props.id}/blocks/geojson`)
             .then(r => r.json())
             .then(geojson => {
                 const features = new ol.format.GeoJSON().readFeatures(geojson, {

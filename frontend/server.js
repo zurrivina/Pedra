@@ -8,7 +8,7 @@ const app = express();
 app.use('/public', express.static('public'));
 app.use('/scripts', express.static('scripts'));
 app.use('/styles', express.static('styles'));
-app.use('/3dmodels', express.static(path.resolve('/3dmodels')));
+app.use('/3dmodels', express.static(path.resolve('/app/3dmodels')));
 
 // Middleware para agregar base path a todas las respuestas
 app.use((req, res, next) => {
