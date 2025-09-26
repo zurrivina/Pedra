@@ -1,4 +1,5 @@
 let modelsdir = null;
+const BACKEND_URL = window.BACKEND_URL;
 
 /**
  * Carga la configuración pública desde el backend.
@@ -6,7 +7,7 @@ let modelsdir = null;
  */
 export async function loadConfig() {
   try {
-    const response = await fetch('${BACKEND_URL}/api/config');
+    const response = await fetch(`${BACKEND_URL}/api/config`);
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
     const config = await response.json();
     modelsdir = config.modelsdir;

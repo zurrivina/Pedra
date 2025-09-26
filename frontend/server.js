@@ -8,7 +8,7 @@ const app = express();
 app.use('/public', express.static('public'));
 app.use('/scripts', express.static('scripts'));
 app.use('/styles', express.static('styles'));
-app.use('/3dmodels', express.static(path.resolve('/app/3dmodels')));
+app.use('/app/3dmodels', express.static(path.resolve('/app/3dmodels')));
 
 // Middleware para agregar base path a todas las respuestas
 app.use((req, res, next) => {
@@ -50,6 +50,7 @@ app.get('/:school/:sector/:block', (req, res) => {
                     sector: "${sector}", 
                     block: "${block}"
                 };
+                window.BACKEND_URL = "${process.env.BACKEND_URL}";
             </script>
             </head>`
         );
@@ -84,6 +85,7 @@ app.get('/editor/:school/:sector/:block', (req, res) => {
                     sector: "${sector}", 
                     block: "${block}"
                 };
+                window.BACKEND_URL = "${process.env.BACKEND_URL}";
             </script>
             </head>`
         );
@@ -100,7 +102,13 @@ app.get('/', (req, res) => {
             console.error('Error reading map HTML:', err);
             return res.status(500).send('Error loading map');
         }
-        res.send(data);
+        const modifiedHtml = data.replace(
+            '</head>',
+            `<script>
+                window.BACKEND_URL = "${process.env.BACKEND_URL}";
+            </script></head>`
+        );
+        res.send(modifiedHtml);
     });
 });
 
@@ -110,11 +118,11 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/backend', (req, res) => {
-    res.json({ backend: process.env.BACKEND_URL || 'http://localhost:5000' });
+    res.json({ backend: process.env.BACKEND_URL});
 });
 
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:5000';
-const PORT = process.env.PORT || 8080;
+const BACKEND_URL = process.env.BACKEND_URL;
+const PORT = process.env.PORT;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Frontend server running on port ${PORT}`);
 });

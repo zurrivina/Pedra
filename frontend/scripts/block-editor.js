@@ -1,4 +1,4 @@
-import { createViewer, loadTileset, loadLinesFromDb, loadConfig } from './app.js';
+import { createViewer, loadTileset, loadLinesFromDb, loadConfig } from './block-utils.js';
 
 let allPositions;
 let tileset;

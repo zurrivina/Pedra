@@ -1,4 +1,4 @@
-import { createViewer, loadTileset, loadLinesFromDb, enableLabelSeparation, addLabels, loadConfig } from './app.js';
+import { createViewer, loadTileset, loadLinesFromDb, enableLabelSeparation, addLabels, loadConfig } from './block-utils.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof Cesium === 'undefined') {

@@ -1,4 +1,5 @@
 import 'https://cdn.jsdelivr.net/npm/ol@v7.4.0/Overlay.js';
+const BACKEND_URL = window.BACKEND_URL;
 
 // Capa base OSM
 const osm = new ol.layer.Tile({
@@ -74,14 +75,15 @@ closer.onclick = function() {
 };
 
 // Cargar escuelas al iniciar
-fetch('${BACKEND_URL}/api/v1/schools/geojson')
+fetch(`${BACKEND_URL}/api/v1/schools/geojson`)
   .then(r => r.json())
   .then(geojson => {
     const features = new ol.format.GeoJSON().readFeatures(geojson, {
       featureProjection: 'EPSG:3857'
     });
     schoolsSource.addFeatures(features);
-  });
+  })
+  .catch(err => console.error("Error cargando escuelas:", err));
 
 // Al hacer click en una escuela, cargar sectores (sin popup)
 map.on('singleclick', function(evt) {
