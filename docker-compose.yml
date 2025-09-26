@@ -1,74 +1,67 @@
+version: '3.9'
+
 services:
   db:
     image: postgis/postgis:16-3.4
     container_name: pedra-db
     restart: always
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-pedra}
-      POSTGRES_USER: ${POSTGRES_USER:-pedra}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedra}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5433:5432"
+      - "5433:5432"  # localhost:5433 -> container 5432
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./3dmodels:/3dmodels:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pedra} -d ${POSTGRES_DB:-pedra}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       retries: 5
     networks:
       - pedra-network
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: pedra-backend
     restart: always
     depends_on:
       db:
         condition: service_healthy
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-pedra}
-      POSTGRES_USER: ${POSTGRES_USER:-pedra}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedra}
-      POSTGRES_HOST: db  # Usar nombre del servicio
-      POSTGRES_PORT: 5432  # Puerto interno del contenedor
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      PORT: ${BACKEND_PORT}
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}"
     ports:
-      - "8000:8080"
+      - "${BACKEND_PORT}:10000"
     volumes:
       - ./backend:/app
-      - ./3dmodels:/3dmodels:ro
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload --log-level info
+      - ./3dmodels:/app/3dmodels:ro
     networks:
       - pedra-network
 
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     container_name: pedra-frontend
     restart: always
     depends_on:
       - backend
+    environment:
+      BACKEND_URL: ${BACKEND_URL}
+      PORT: ${FRONTEND_PORT}
     ports:
-      - "8080:8080"
+      - "${FRONTEND_PORT}:8080"
     volumes:
       - ./frontend:/app
-      - ./3dmodels:/3dmodels:ro
+      - ./3dmodels:/app/3dmodels:ro
       - /app/node_modules
-    command: ["node", "server.js"]
-    networks:
-      - pedra-network
-
-  nginx:
-    image: nginx:latest
-    container_name: pedra-nginx
-    restart: always
-    depends_on:
-      - frontend
-      - backend
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./3dmodels:/usr/share/nginx/html/3dmodels:ro
     networks:
       - pedra-network
 
