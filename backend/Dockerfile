@@ -12,7 +12,7 @@ RUN pip install poetry
 RUN poetry config virtualenvs.create false
 
 # Copiar SOLO los archivos de configuración de Poetry
-COPY pyproject.toml poetry.lock* ./
+COPY ./backend/pyproject.toml ./backend/poetry.lock* ./
 
 # Instalar dependencias SIN instalar el proyecto actual
 RUN poetry install --without dev --no-interaction --no-ansi --no-root
