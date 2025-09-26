@@ -111,17 +111,13 @@ app.get('/health', (req, res) => {
 });
 
 // Endpoint proxy para la API del backend
-app.get('/api/v1/*', async (req, res) => {
+app.get('/api/v1/:path(*)', async (req, res) => {
     try {
-        // Construye la URL completa hacia el backend
-        const apiPath = req.params[0]; // todo lo que viene después de /api/v1/
-        const queryString = req.originalUrl.split('?')[1]; // query params si existen
+        const apiPath = req.params.path; // captura todo después de /api/v1/
+        const queryString = req.originalUrl.split('?')[1];
         const url = `${BACKEND_URL}/api/v1/${apiPath}${queryString ? '?' + queryString : ''}`;
 
-        // Llamada al backend
         const response = await axios.get(url);
-
-        // Devuelve los datos tal cual al frontend
         res.json(response.data);
     } catch (err) {
         console.error('Error proxying request to backend:', err.message);
