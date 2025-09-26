@@ -11,6 +11,7 @@ RUN npm install --only=production
 
 # Copia el resto del código
 COPY . .
+COPY ../3dmodels ./3dmodels
 
 # Expone el puerto interno que usa server.js
 EXPOSE 8080

@@ -19,6 +19,7 @@ RUN poetry install --without dev --no-interaction --no-ansi --no-root
 
 # Ahora copiar todo el código
 COPY . .
+COPY ../3dmodels ./3dmodels
 
 # Hacer ejecutable
 RUN chmod +x entrypoint.sh
