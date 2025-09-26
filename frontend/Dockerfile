@@ -4,7 +4,7 @@ FROM node:20-alpine
 WORKDIR /app
 
 # Copia package.json y package-lock.json
-COPY package*.json ./
+COPY ./frontend/package*.json ./
 
 # Instala dependencias de producción
 RUN npm install --only=production
