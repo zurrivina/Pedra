@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+import uuid
 from app.models.problem import Problem
 from app.models.block import Block
 from app.models.sector import Sector
@@ -74,3 +75,108 @@ async def get_problems(school: str, sector: str, block: str, db: AsyncSession = 
     ]
 
     return problems
+
+@router.post("/{school}/{sector}/{block}/new-problem", status_code=201)
+async def create_problem_for_block(
+    school: str,
+    sector: str,
+    block: str,
+    problem_data: dict,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Crea un nuevo problema en un bloque específico de una escuela y sector.
+    problem_data debe tener:
+    {
+        "nombre": "Nombre del problema",
+        "grado": "6b+",
+        "sitstart": true,
+        "longitud": 4.2,
+        "altura": 3.5,
+        "positions": [{"lon": -8.123, "lat": 42.123, "height": 3.5}, ...]
+    }
+    """
+
+    if not problem_data.get("nombre"):
+        raise HTTPException(status_code=400, detail="nombre es obligatorio")
+
+    # Buscar la escuela
+    result = await db.execute(select(School).where(School.name == school))
+    school_obj = result.scalars().first()
+    if not school_obj:
+        raise HTTPException(status_code=404, detail=f"Escuela '{school}' no encontrada")
+
+    # Buscar el sector dentro de la escuela
+    result = await db.execute(
+        select(Sector).where(Sector.name == sector, Sector.school_id == school_obj.id)
+    )
+    sector_obj = result.scalars().first()
+    if not sector_obj:
+        raise HTTPException(status_code=404, detail=f"Sector '{sector}' no encontrado en la escuela '{school}'")
+
+    # Buscar el bloque dentro del sector
+    result = await db.execute(
+        select(Block).where(Block.name == block, Block.sector_id == sector_obj.id)
+    )
+    block_obj = result.scalars().first()
+    if not block_obj:
+        raise HTTPException(status_code=404, detail=f"Bloque '{block}' no encontrado en el sector '{sector}'")
+
+    # Evitar duplicados dentro del bloque
+    result = await db.execute(
+        select(Problem).where(
+            Problem.name == problem_data["nombre"],
+            Problem.block_id == block_obj.id
+        )
+    )
+    if result.scalars().first():
+        raise HTTPException(status_code=400, detail="Ya existe un problema con ese nombre en este bloque")
+
+    # Crear problema
+    problem = Problem(
+        id=uuid.uuid4(),
+        name=problem_data.get("nombre"),
+        grade=problem_data.get("grado"),
+        sitstart=problem_data.get("sitstart"),
+        longitud=problem_data.get("longitud"),
+        altura=problem_data.get("altura"),
+        positions=problem_data.get("positions"),
+        block_id=block_obj.id,
+    )
+
+    db.add(problem)
+    await db.commit()
+    await db.refresh(problem)
+
+    return {
+        "id": str(problem.id),
+        "nombre": problem.name,
+        "grado": problem.grade,
+        "sitstart": problem.sitstart,
+        "longitud": problem.longitud,
+        "altura": problem.altura,
+        "positions": problem.positions,
+        "block": block_obj.name
+    }
+
+@router.delete("/problem/{problem_id}", status_code=200)
+async def delete_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Problem).where(Problem.id == problem_id))
+    problem = result.scalars().first()
+
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+
+    await db.delete(problem)
+    await db.commit()
+
+    return {
+        "id": str(problem.id),
+        "nombre": problem.name,
+        "grado": problem.grade,
+        "sitstart": problem.sitstart,
+        "longitud": problem.longitud,
+        "altura": problem.altura,
+        "positions": problem.positions,
+    }
+
