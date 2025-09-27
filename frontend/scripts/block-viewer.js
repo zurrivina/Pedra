@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   infoPanel.style = `
     position: absolute;
     top: 10px;
-    left: 10px;
+    right: 10px;
     z-index: 999;
     background: rgba(0,0,0,0.8);
     color: white;

@@ -11,7 +11,6 @@ export async function loadConfig() {
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
     const config = await response.json();
     modelsdir = config.modelsdir;
-    console.log('Config cargada:', config);
     return config;
   } catch (error) {
     console.error('Error cargando configuración:', error);
@@ -55,7 +54,7 @@ export function createViewer(containerId) {
 export async function loadTileset(viewer, school, sector, block) {
   if (!modelsdir) throw new Error('Config no cargada. Llama a loadConfig() primero.');
   const url = `${modelsdir}/${school}/${sector}/${block}/tileset.json`;
-  console.log('Loading tileset from:', url);
+
 
   try {
     const tileset = await Cesium.Cesium3DTileset.fromUrl(url);
@@ -77,12 +76,13 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
   const lineEntities = [];
   const labelData = [];
   const apiUrl = `${BACKEND_URL}/api/v1/${school}/${sector}/${block}/problems`;  // URL de tu endpoint
-  console.log('Loading lines from API:', apiUrl);
+
 
   try {
     const response = await fetch(apiUrl);
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
     const linesData = await response.json();
+
 
     linesData.forEach(line => {
       if (!line.positions || !line.positions.length) return;
