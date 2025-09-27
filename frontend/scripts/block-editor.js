@@ -457,10 +457,27 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (mode === 'draw') clearSelection();
     };
     toolbar.appendChild(toggleModeBtn);
-    
+
+    const resetButton = document.createElement('button');
+    resetButton.textContent = "Reiniciar línea";
+    resetButton.onclick = () => {
+    if (activeLine) {
+        viewer.entities.remove(activeLine);
+        activeLine = null;
+    }
+    if (floatingPoint) {
+        viewer.entities.remove(floatingPoint);
+        floatingPoint = null;
+    }
+    activeLinePoints = [];
+    isDrawing = false;
+    pendingLineAttrs = null;
+    console.log("Dibujo reiniciado");
+    };
+    toolbar.appendChild(resetButton);
 
     // =========================
-    // Carga inicial de JSON y líneas
+    // Carga inicial de líneas
     // =========================
     const savedLines = await loadLinesFromDb(viewer, school, sector, block);
     linesData = [];
