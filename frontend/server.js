@@ -28,6 +28,11 @@ app.use((req, res, next) => {
     next();
 });
 
+// Ruta para favicon
+app.get('/favicon.ico', (req, res) => {
+    res.sendFile(path.join(__dirname, 'favicon.ico'));
+});
+
 // Ruta para servir el viewer basado en school/sector/block
 app.get('/:school/:sector/:block', (req, res) => {
     const { school, sector, block } = req.params;

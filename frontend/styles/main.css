@@ -357,3 +357,8 @@ body {
   border-color: #4CAF50;
   outline: none;
 }
+
+
+#map { width: 100vw; height: 100vh; }
+.ol-popup { background: white; padding: 10px; border-radius: 6px; border: 1px solid #ccc; min-width: 200px; }
+  
