@@ -1,6 +1,8 @@
 import { createViewer, loadTileset, loadLinesFromDb, loadConfig } from './block-utils.js';
+
 const BACKEND_URL = window.BACKEND_URL;
 
+let cesiumToken = null;
 let tileset;
 
 // =========================
@@ -239,10 +241,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeLinePoints = [];
     isDrawing = false;
     pendingLineAttrs = null;
-    // if (popup) {
-    //     popup.remove();
-    //     popup = null;
-    // }
 }
 
     function showLineAttrsPopup(onConfirm, onCancel) {

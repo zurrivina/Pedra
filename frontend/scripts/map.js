@@ -1,12 +1,25 @@
-import 'https://cdn.jsdelivr.net/npm/ol@v7.4.0/Overlay.js';
 const BACKEND_URL = window.BACKEND_URL;
 
-// Capa base OSM
+// --------- CAPAS BASE ---------
 const osm = new ol.layer.Tile({
-  source: new ol.source.OSM()
+  source: new ol.source.OSM(),
+  visible: false,
+  title: "Mapa OSM"
 });
 
-// Capa vectorial para escuelas
+const pnoaOrto = new ol.layer.Tile({
+  source: new ol.source.XYZ({
+    attributions: '© Instituto Geográfico Nacional (IGN)',
+    url: "https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
+    maxZoom: 19
+  }),
+  visible: true,
+  title: "PNOA Ortofoto"
+});
+
+const baseGroup = new ol.layer.Group({ layers: [pnoaOrto, osm] });
+
+// --------- CAPAS VECTORIALES ---------
 const schoolsSource = new ol.source.Vector();
 const schoolsLayer = new ol.layer.Vector({
   source: schoolsSource,
@@ -16,7 +29,6 @@ const schoolsLayer = new ol.layer.Vector({
   })
 });
 
-// Capa vectorial para sectores
 const sectorsSource = new ol.source.Vector();
 const sectorsLayer = new ol.layer.Vector({
   source: sectorsSource,
@@ -26,7 +38,6 @@ const sectorsLayer = new ol.layer.Vector({
   })
 });
 
-// Capa vectorial para bloques
 const blocksSource = new ol.source.Vector();
 const blocksLayer = new ol.layer.Vector({
   source: blocksSource,
@@ -39,121 +50,184 @@ const blocksLayer = new ol.layer.Vector({
   })
 });
 
-// Mapa
+// --------- MAPA ---------
 const map = new ol.Map({
   target: 'map',
-  layers: [osm, schoolsLayer, sectorsLayer, blocksLayer],
+  layers: [baseGroup, schoolsLayer, sectorsLayer, blocksLayer],
   view: new ol.View({
     center: ol.proj.fromLonLat([-8.8, 43.2]),
     zoom: 11
-  })
+  }),
+  controls: []
 });
 
-// Popup para info al hacer click (solo para sectores y bloques)
-const popup = document.createElement('div');
-popup.className = 'ol-popup';
-const closer = document.createElement('a');
-closer.className = 'ol-popup-closer';
-closer.href = '#';
-closer.innerHTML = 'x';
-popup.appendChild(closer);
 
-const popupContent = document.createElement('div');
-popup.appendChild(popupContent);
-
-const overlay = new ol.Overlay({
-  element: popup,
-  autoPan: true,
-  autoPanAnimation: { duration: 250 }
+// --------- SINCRONIZAR SELECT CON CAPA VISIBLE ---------
+const basemapSelect = document.getElementById("basemap-select");
+baseGroup.getLayers().forEach(layer => {
+  if (layer.getVisible()) {
+    basemapSelect.value = layer.get("title"); // Actualiza el <select> al cargar
+  }
 });
-map.addOverlay(overlay);
 
-// Cerrar popup al hacer clic en la 'x'
-closer.onclick = function() {
-    overlay.setPosition(undefined);
-    return false;
-};
+// Cambiar fondo al seleccionar
+basemapSelect.addEventListener("change", function() {
+  const selected = this.value;
+  baseGroup.getLayers().forEach(layer => {
+    layer.setVisible(layer.get("title") === selected);
+  });
+});
 
-// Cargar escuelas al iniciar
+// ---------- PANEL DERECHO ----------
+function showInfo(html) {
+  document.getElementById("info-panel").innerHTML = html;
+}
+
+// ---------- ZOOM ADAPTATIVO ----------
+function zoomToFeature(feature) {
+  const geom = feature.getGeometry();
+  if (geom.getType() === "Point") {
+    map.getView().animate({ center: geom.getCoordinates(), zoom: 20, duration: 500 });
+  } else {
+    map.getView().fit(geom.getExtent(), { padding: [50, 50, 50, 50], duration: 500 });
+  }
+}
+
+// ---------- PANEL IZQUIERDO (ESCUELAS) ----------
+function updateSidebarList(schools) {
+  const listEl = document.getElementById("elements-list");
+  listEl.innerHTML = "";
+
+  schools.forEach(school => {
+    const schoolLi = document.createElement("li");
+    schoolLi.innerHTML = `<b>${school.get("name")}</b>`;
+    schoolLi.style.cursor = "pointer";
+
+    schoolLi.onclick = () => {
+      // Simular click sobre la geometría de la escuela
+      zoomToFeature(school);
+
+      // Limpiar y cargar sectores de la escuela
+      sectorsSource.clear();
+      blocksSource.clear();
+      fetch(`${BACKEND_URL}/api/v1/${school.get("id")}/sectors/geojson`)
+        .then(r => r.json())
+        .then(geojson => {
+          const features = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+          sectorsSource.addFeatures(features);
+        });
+
+      showInfo(`
+        <b>Escuela:</b> ${school.get("name")}<br>
+      `);
+
+      // Guardar como último seleccionado
+      lastSelectedFeature = school;
+    };
+
+    listEl.appendChild(schoolLi);
+  });
+}
+
+// ---------- CARGAR ESCUELAS ----------
 fetch(`${BACKEND_URL}/api/v1/schools/geojson`)
   .then(r => r.json())
   .then(geojson => {
-    const features = new ol.format.GeoJSON().readFeatures(geojson, {
-      featureProjection: 'EPSG:3857'
-    });
+    const features = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
     schoolsSource.addFeatures(features);
+    updateSidebarList(features, [], []);
   })
   .catch(err => console.error("Error cargando escuelas:", err));
 
-// Al hacer click en una escuela, cargar sectores (sin popup)
-map.on('singleclick', function(evt) {
-    overlay.setPosition(undefined);
-    const feature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === schoolsLayer});
-    if (feature) {
-        const props = feature.getProperties();
-        
-        // Mostrar nombre de la escuela como título o en consola (sin popup)
-        console.log(`Escuela seleccionada: ${props.name || ''} (ID: ${props.id || ''})`);
-        
-        // Cargar sectores de la escuela seleccionada
-        sectorsSource.clear();
-        blocksSource.clear(); 
-        
-        fetch(`${BACKEND_URL}/api/v1/${props.id}/sectors/geojson`)
-            .then(r => r.json())
-            .then(geojson => {
-                const features = new ol.format.GeoJSON().readFeatures(geojson, {
-                    featureProjection: 'EPSG:3857'
-                });
-                sectorsSource.addFeatures(features);
-            });
-    } else {
-        // Si se hace click fuera de una escuela, limpiar sectores y bloques
-        sectorsSource.clear();
-        blocksSource.clear();
-        overlay.setPosition(undefined);
-    }
-});
+// ---------- CLICK MAPA ----------
+let lastSelectedFeature = null;
 
-// Al hacer click en un sector, cargar bloques y mostrar popup
-map.on('singleclick', function(evt) {
-    const sectorFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === sectorsLayer});
-    if (sectorFeature) {
-        const props = sectorFeature.getProperties();
-        popupContent.innerHTML = `<b>Sector:</b> ${props.name || ''}<br>ID: ${props.id || ''}`;
-        overlay.setPosition(evt.coordinate);
-        
-        // Cargar bloques del sector seleccionado
-        blocksSource.clear();
-        
-        fetch(`${BACKEND_URL}/api/v1/${props.id}/blocks/geojson`)
-            .then(r => r.json())
-            .then(geojson => {
-                const features = new ol.format.GeoJSON().readFeatures(geojson, {
-                    featureProjection: 'EPSG:3857'
-                });
-                blocksSource.addFeatures(features);
-            });
-    }
-});
+function getFeatureByProperty(source, property, value) {
+  return source.getFeatures().find(f => f.get(property) === value);
+}
 
-// Click en bloque, abrir popup con info del bloque
 map.on('singleclick', function(evt) {
-  const schoolFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === schoolsLayer});
-  const sectorFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === sectorsLayer});
-  const blockFeature = map.forEachFeatureAtPixel(evt.pixel, f => f, {layerFilter: l => l === blocksLayer});
+  let featureClicked = false;
 
+  const getFeatureByLayer = (layer) =>
+    map.forEachFeatureAtPixel(evt.pixel, f => f, { layerFilter: l => l === layer });
+
+  const blockFeature = getFeatureByLayer(blocksLayer);
+  const sectorFeature = getFeatureByLayer(sectorsLayer);
+  const schoolFeature = getFeatureByLayer(schoolsLayer);
+
+  // Bloque
   if (blockFeature) {
-    const schoolProps = schoolFeature.getProperties();
-    const sectorProps = sectorFeature.getProperties();
-    const blockProps = blockFeature.getProperties();
-    
-    // Construir contenido del popup
-    popupContent.innerHTML = `
-        <b>Bloque:</b> ${blockProps.name || 'Sin nombre'}<br>
-        <b>ID:</b> ${blockProps.id || 'N/A'}
-        <a href="/${schoolProps.name}/${sectorProps.name}/${blockProps.name}" class="block-button" target="_blank" rel="noopener noreferrer">Ver modelo 3D</a>
-    `;
-    overlay.setPosition(evt.coordinate);
+  const sectorFeature = getFeatureByProperty(sectorsSource, "id", blockFeature.get("sector_id"));
+  const schoolFeature = getFeatureByProperty(schoolsSource, "id", sectorFeature.get("school_id"));
+    showInfo(`
+      <b>Escuela:</b> ${schoolFeature.get("name")}<br>
+      <b>Sector:</b> ${sectorFeature.get("name")}<br>
+      <b>Bloque:</b> ${blockFeature.get("name")}<br>
+      <a href="/${schoolFeature.get("name")}/${sectorFeature.get("name")}/${blockFeature.get("name")}" target="_blank">Ver modelo 3D</a>
+              `);
+    zoomToFeature(blockFeature);
+    lastSelectedFeature = blockFeature;
+    featureClicked = true;
+  }
+
+  // Sector
+  if (!featureClicked && sectorFeature) {
+    blocksSource.clear();
+    const schoolFeature = getFeatureByProperty(schoolsSource, "id", sectorFeature.get("school_id"));
+    fetch(`${BACKEND_URL}/api/v1/${sectorFeature.get("id")}/blocks/geojson`)
+      .then(r => r.json())
+      .then(geojson => {
+        const features = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+        blocksSource.addFeatures(features);
+        updateSidebarList(schoolsSource.getFeatures(), sectorsSource.getFeatures(), features);
+      });
+    showInfo(`
+      <b>Escuela:</b> ${schoolFeature.get("name")}<br>
+      <b>Sector:</b> ${sectorFeature.get("name")}<br>
+      `);
+    zoomToFeature(sectorFeature);
+    lastSelectedFeature = sectorFeature;
+    featureClicked = true;
+  }
+
+  // Escuela
+  if (!featureClicked && schoolFeature) {
+    sectorsSource.clear();
+    blocksSource.clear();
+    fetch(`${BACKEND_URL}/api/v1/${schoolFeature.get("id")}/sectors/geojson`)
+      .then(r => r.json())
+      .then(geojson => {
+        const features = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+        sectorsSource.addFeatures(features);
+        updateSidebarList(schoolsSource.getFeatures(), features, []);
+      });
+    showInfo(`
+      <b>Escuela:</b> ${schoolFeature.get("name")}<br>
+      `);
+    zoomToFeature(schoolFeature);
+    lastSelectedFeature = schoolFeature;
+    featureClicked = true;
+  }
+
+  // Click vacío → re-centrar último seleccionado
+  if (!featureClicked) {
+    blocksSource.clear();
+    sectorsSource.clear();
+    if (lastSelectedFeature) {
+      zoomToFeature(lastSelectedFeature);
+      const props = lastSelectedFeature.getProperties();
+      const type = lastSelectedFeature.getGeometry().getType();
+      if (type === "Point") {
+        showInfo(`
+          <b>Bloque:</b> ${props.name || "Sin nombre"}
+          <br><a href="/${props.school_name || ''}/${props.sector_name || ''}/${props.name}" target="_blank">Ver modelo 3D</a>
+        `);
+      } else if (props.school_id) {
+        showInfo(`<b>Sector:</b> ${props.name}`);
+      } else {
+        showInfo(`<b>Escuela:</b> ${props.name}`);
+      }
+    }
   }
 });

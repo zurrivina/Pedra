@@ -1,0 +1,127 @@
+/* ===== ESTILOS GENERALES ===== */
+body {
+    font-family: 'Open Sans', Arial, sans-serif;
+    background: #f8f8f8; 
+    color: #333;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* ===== CONTENEDOR CESIUM ===== */
+#cesiumContainer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+}
+
+/* ===== PANEL DE INFORMACIÓN (ARRIBA) ===== */
+#infoPanel {
+    position: fixed;
+    top: 20px;
+    left: 20px; 
+    max-width: 260px;
+    max-height: 180px;
+    overflow-y: auto;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 18px 24px;
+    border-radius: 8px;
+    color: #2c5530;
+    z-index: 1999;
+    font-size: 18px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    backdrop-filter: blur(8px);
+    border-left: 4px solid #2c5530;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+#infoPanel h3 {
+    margin-top: 0;
+    color: #2c5530;
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 600;
+    font-size: 18px;
+    border-bottom: 1px solid rgba(44, 85, 48, 0.2);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+}
+
+#infoPanel p {
+    margin: 8px 0;
+    line-height: 1.5;
+}
+
+/* ===== CONTROLES DEL VIEWER (ABAJO A LA IZQUIERDA) ===== */
+#viewerControls {
+    position: fixed;
+    bottom: 35px;
+    left: 20px; 
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#viewerControls button {
+    padding: 12px 20px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    font-family: 'Montserrat', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    min-width: 220px;
+    text-align: left;
+    position: relative;
+}
+
+#viewerControls button::after {
+    content: "→";
+    position: absolute;
+    right: 15px;
+    transition: transform 0.3s ease;
+}
+
+#viewerControls button:hover::after {
+    transform: translateX(3px);
+}
+
+.label-btn { 
+    background: #2c5530; 
+    color: white;
+}
+
+.line-btn { 
+    background: #6b8e23; 
+    color: white;
+}
+
+.center-btn { 
+    background: #8fbc8f; 
+    color: #2c5530;
+}
+
+#viewerControls button:hover { 
+    transform: translateY(-2px); 
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+#viewerControls button:active { 
+    transform: translateY(0); 
+}
+
+/* ===== ANIMACIONES ===== */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+#infoPanel, #viewerControls button {
+    animation: fadeIn 0.4s ease-out;
+}

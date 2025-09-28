@@ -5,14 +5,18 @@
   <title>{{block}} - Viewer</title>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
-  <link href="/styles/main.css" rel="stylesheet">
+  <link href="/styles/block-viewer.css" rel="stylesheet">
   <link rel="icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
 </head>
 <body>
   <div id="cesiumContainer"></div>
-  <div id="toolbar"></div>
   <div id="infoPanel"></div>
+  <div id="viewerControls">
+    <button class="label-btn">Mostrar etiquetas</button>
+    <button class="line-btn">Mostrar líneas</button>
+    <button class="center-btn">Centrar</button>
+  </div>
   <script>
     window.viewerConfig = {
         school: '{{school}}',

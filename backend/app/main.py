@@ -88,7 +88,8 @@ async def api_update_all(db: AsyncSession = Depends(get_db)):
 @app.get("/config")
 def get_config():
     return JSONResponse({
-        "modelsdir": config["modelsdir"]
+        "modelsdir": config["modelsdir"],
+        "cesiumToken": os.getenv("CESIUM_TOKEN", "")
     })
 
 

@@ -91,6 +91,7 @@ app.get('/editor/:school/:sector/:block', (req, res) => {
                     block: "${block}"
                 };
                 window.BACKEND_URL = "${process.env.BACKEND_URL}";
+                window.CESIUM_TOKEN = "${process.env.CESIUM_TOKEN}";
             </script>
             </head>`
         );

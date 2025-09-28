@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -37,6 +35,7 @@ services:
       POSTGRES_PORT: 5432
       PORT: ${BACKEND_PORT}
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}"
+      CESIUM_TOKEN: ${CESIUM_TOKEN}
     ports:
       - "${BACKEND_PORT}:10000"
     volumes:

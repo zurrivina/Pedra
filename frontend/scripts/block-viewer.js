@@ -1,36 +1,55 @@
-import { createViewer, loadTileset, loadLinesFromDb, enableLabelSeparation, addLabels, loadConfig } from './block-utils.js';
+import { 
+  createViewer, 
+  loadTileset, 
+  loadLinesFromDb, 
+  enableLabelSeparation, 
+  addLabels, 
+  loadConfig, 
+  getColorByGrade, 
+  getLineWidthByGrade 
+} from './block-utils.js';
 
+let tileset;
+let allPositions = [];
+let labelData = [];
+let lineEntities = [];
+let labelEntities = [];
+
+// =========================
+// Inicialización del viewer
+// =========================
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof Cesium === 'undefined') {
-    console.error('Cesium no cargado');
+    console.error('Cesium no se ha cargado correctamente');
     return;
   }
 
   const config = window.viewerConfig || {};
   const { school, sector, block } = config;
-
   if (!school || !sector || !block) {
-    document.getElementById('cesiumContainer').innerHTML = `
-      <div style="color:white; padding:20px; text-align:center; background:rgba(0,0,0,0.8)">
-        <h2>URL incorrecta</h2>
-        <p>Formato esperado: /school/sector/block</p>
-      </div>`;
+    console.error('Faltan parámetros en viewerConfig:', config);
     return;
   }
-  // Cargar configuración desde backend
-  await loadConfig();
 
-  const viewer = createViewer('cesiumContainer');
-
-  let labelData = [];
-  let allPositions = [];
   try {
-    await loadTileset(viewer, school, sector, block);
-    const result = await loadLinesFromDb(viewer, school, sector, block);
-    allPositions = result.allPositions;
-    labelData = result.labelData;
+      await loadConfig();
+      console.log('Configuración cargada correctamente');
   } catch (err) {
-    console.error('Error cargando datos:', err);
+    console.error('Error cargando configuración:', err);
+    return;
+  }
+
+  const viewer = createViewer("cesiumContainer");
+
+  try {
+    tileset = await loadTileset(viewer, school, sector, block);
+    const linesResult = await loadLinesFromDb(viewer, school, sector, block);
+    allPositions = linesResult.allPositions;
+    lineEntities = linesResult.lineEntities;
+    labelData = linesResult.labelData;
+    
+  } catch (err) {
+    console.error("Error cargando datos:", err);
   }
 
   enableLabelSeparation(viewer);
@@ -50,33 +69,105 @@ document.addEventListener('DOMContentLoaded', async () => {
     addLabels(viewer, labelData);
   }
 
-  // Panel de información
-  const infoPanel = document.createElement('div');
-  infoPanel.id = 'infoPanel';
-  infoPanel.style = `
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 999;
-    background: rgba(0,0,0,0.8);
-    color: white;
-    padding: 10px;
-    border-radius: 5px;
-    max-width: 4400px;
-    font-family: sans-serif;
-    font-size: 22px;
-    display: none;
-  `;
-  document.body.appendChild(infoPanel);
+// Panel de información
+const infoPanel = document.createElement('div');
+infoPanel.id = 'infoPanel';
+document.body.appendChild(infoPanel);
 
+// Contenedor de botones
+const controls = document.createElement('div');
+controls.id = 'viewerControls';
+document.body.appendChild(controls);
+
+// Función para crear botones con clases CSS
+const createButton = (text, className, onClick) => {
+  const btn = document.createElement('button');
+  btn.textContent = text;
+  btn.className = className;
+  btn.onclick = onClick;
+  controls.appendChild(btn);
+  return btn;
+};
+
+let labelsVisible = true;
+let linesVisible = true;
+let selectedEntity = null;
+
+// Botón de etiquetas
+const labelBtn = createButton('Ocultar etiquetas', 'label-btn', () => {
+  labelsVisible = !labelsVisible;
+  labelBtn.textContent = labelsVisible ? 'Ocultar etiquetas' : 'Mostrar etiquetas';
+  
+  // Método 1: Usar el array de labelEntities si está disponible
+  if (labelEntities.length > 0) {
+    labelEntities.forEach(entity => {
+      if (entity.label) {
+        entity.label.show = labelsVisible;
+      }
+    });
+  } 
+  // Método 2: Buscar por el tipo en customAttributes
+  else {
+    let foundLabels = 0;
+    viewer.entities.values.forEach(entity => {
+      if (entity.label && entity.customAttributes && entity.customAttributes.type === 'label') {
+        entity.label.show = labelsVisible;
+        foundLabels++;
+      }
+    });
+    console.log(`Se ${labelsVisible ? 'mostraron' : 'ocultaron'} ${foundLabels} etiquetas`);
+    
+    // Si no encontramos etiquetas, intentar buscarlas de otra forma
+    if (foundLabels === 0) {
+      viewer.entities.values.forEach(entity => {
+        if (entity.label) {
+          entity.label.show = labelsVisible;
+          foundLabels++;
+        }
+      });
+      console.log(`Método alternativo: ${foundLabels} etiquetas afectadas`);
+    }
+  }
+});
+// Botón de líneas
+const lineBtn = createButton('Ocultar líneas', 'line-btn', () => {
+  linesVisible = !linesVisible;
+  lineBtn.textContent = linesVisible ? 'Ocultar líneas' : 'Mostrar líneas';
+  
+  viewer.entities.values.forEach(e => {
+    if (e.polyline && e.customAttributes?.type === 'line') {
+      e.polyline.show = linesVisible;
+    }
+  });
+});
+
+// Botón de centrar
+const centerBtn = createButton('Centrar', 'center-btn', () => {
+  // Intentar usar las líneas primero, luego el tileset
+  if (allPositions.length > 0) {
+    const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
+    viewer.camera.flyToBoundingSphere(boundingSphere, {
+      duration: 2.5,
+      offset: new Cesium.HeadingPitchRange(
+        Cesium.Math.toRadians(0),
+        Cesium.Math.toRadians(-35),
+        boundingSphere.radius * 5.0
+      )
+    });
+  } else if (tileset) {
+    // Si no hay líneas, centrar en el tileset
+    viewer.zoomTo(tileset);
+  } else {
+    console.warn('No hay elementos para centrar');
+  }
+});
+
+  // Selección de líneas
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.canvas);
-  let selectedEntity = null;
-
   handler.setInputAction(event => {
     const mousePos = event.position;
     let closestEntity = null;
-    let minDist = Infinity;
-    const pickRadius = 25; // píxeles de sensibilidad
+    let minDist = 25; // píxeles de sensibilidad
 
     viewer.entities.values.forEach(e => {
       if (e.polyline && e.customAttributes?.type === 'line') {
@@ -88,132 +179,55 @@ document.addEventListener('DOMContentLoaded', async () => {
           const win1 = Cesium.SceneTransforms.wgs84ToWindowCoordinates(viewer.scene, p1);
           if (win0 && win1) {
             const dist = pointToSegmentDistance(mousePos, win0, win1);
-            if (dist < pickRadius && dist < minDist) {
-              minDist = dist;
-              closestEntity = e;
-            }
+            if (dist < minDist) { minDist = dist; closestEntity = e; }
           }
         }
       }
     });
 
     if (closestEntity) {
-      if (selectedEntity && selectedEntity !== closestEntity) {
-        // Volver a verde base y ancho 4
-        selectedEntity.polyline.material = new Cesium.PolylineGlowMaterialProperty({
-          glowPower: 0.3,
-          color: new Cesium.Color(0, 1.0, 0, 1.0)
-        });
-        selectedEntity.polyline.width = 4;
-      }
+      if (selectedEntity && selectedEntity !== closestEntity) resetEntity(selectedEntity);
       selectedEntity = closestEntity;
-
-      // Destacado rojo con glow y ancho 6
-      selectedEntity.polyline.material = new Cesium.PolylineGlowMaterialProperty({
-        glowPower: 0.7,
-        color: new Cesium.Color(1.0, 0, 0, 1.0)
-      });
-      selectedEntity.polyline.width = 6;
-
-      const attrs = selectedEntity.customAttributes;
-      infoPanel.style.display = 'block';
-      infoPanel.innerHTML = `
-        <b>Línea seleccionada</b><br>
-        <b>Grado:</b> ${attrs.grado ?? ''}<br>
-        <b>Nombre:</b> ${attrs.nombre ?? ''}<br>
-        <b>SitStart:</b> ${attrs.sitstart ?? ''}<br>
-        <b>Longitud (m):</b> ${attrs.longitud?.toFixed(2) ?? ''}<br>
-        <b>Altura (m):</b> ${attrs.altura?.toFixed(2) ?? ''}
-      `;
+      highlightEntity(selectedEntity);
+      showInfo(selectedEntity.customAttributes);
     } else {
-      if (selectedEntity) {
-        // Volver a verde base y ancho 4 al quitar selección
-        selectedEntity.polyline.material = new Cesium.PolylineGlowMaterialProperty({
-          glowPower: 0.3,
-          color: new Cesium.Color(0, 1.0, 0, 1.0)
-        });
-        selectedEntity.polyline.width = 4;
-        selectedEntity = null;
-      }
+      if (selectedEntity) resetEntity(selectedEntity);
+      selectedEntity = null;
       infoPanel.style.display = 'none';
     }
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-  function pointToSegmentDistance(mouse, a, b) {
-    const x = mouse.x, y = mouse.y;
-    const x1 = a.x, y1 = a.y;
-    const x2 = b.x, y2 = b.y;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    if (dx === 0 && dy === 0) {
-      return Math.sqrt((x - x1) ** 2 + (y - y1) ** 2);
-    }
-    const t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy);
-    if (t < 0) return Math.sqrt((x - x1) ** 2 + (y - y1) ** 2);
-    if (t > 1) return Math.sqrt((x - x2) ** 2 + (y - y2) ** 2);
-    const projX = x1 + t * dx;
-    const projY = y1 + t * dy;
-    return Math.sqrt((x - projX) ** 2 + (y - projY) ** 2);
+  function highlightEntity(e) {
+    const lineColor = getColorByGrade(e.grado);
+    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(1.0));
+    e.polyline.width = 6;
   }
 
-  let labelsVisible = true;
-  let linesVisible = true;
+  function resetEntity(e) {
+    const lineColor = getColorByGrade(e.grado);
+    const lineWidth = getLineWidthByGrade(e.grado);
+    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(1.0));
+    e.polyline.width = lineWidth;
+  }
 
-  // Botón para mostrar/ocultar nombres
-  const labelToggleBtn = document.createElement('button');
-  labelToggleBtn.textContent = 'Ocultar nombres';
-  labelToggleBtn.style.position = 'absolute';
-  labelToggleBtn.style.top = '10px';
-  labelToggleBtn.style.right = '10px';
-  labelToggleBtn.style.zIndex = '1000';
-  labelToggleBtn.onclick = () => {
-    labelsVisible = !labelsVisible;
-    labelToggleBtn.textContent = labelsVisible ? 'Ocultar nombres' : 'Mostrar nombres';
-    viewer.entities.values.forEach(e => {
-      if (e.label && e.customAttributes?.type === 'label') {
-        e.label.show = labelsVisible;
-      }
-    });
-  };
-  document.body.appendChild(labelToggleBtn);
+  function showInfo(attrs) {
+    infoPanel.style.display = 'block';
+    infoPanel.innerHTML = `
+      <b>Nombre:</b> ${attrs.nombre ?? ''}<br>
+      <b>Grado:</b> ${attrs.grado ?? ''}<br>
+      <b>SitStart:</b> ${attrs.sitstart ?? ''}<br>
+      <b>Longitud (m):</b> ${attrs.longitud?.toFixed(2) ?? ''}<br>
+      <b>Altura (m):</b> ${attrs.altura?.toFixed(2) ?? ''}
+    `;
+  }
 
-  // Botón para mostrar/ocultar líneas
-  const lineToggleBtn = document.createElement('button');
-  lineToggleBtn.textContent = 'Ocultar líneas';
-  lineToggleBtn.style.position = 'absolute';
-  lineToggleBtn.style.top = '50px';
-  lineToggleBtn.style.right = '10px';
-  lineToggleBtn.style.zIndex = '1000';
-  lineToggleBtn.onclick = () => {
-    linesVisible = !linesVisible;
-    lineToggleBtn.textContent = linesVisible ? 'Ocultar líneas' : 'Mostrar líneas';
-    viewer.entities.values.forEach(e => {
-      if (e.polyline && e.customAttributes?.type === 'line') {
-        e.polyline.show = linesVisible;
-      }
-    });
-  };
-  document.body.appendChild(lineToggleBtn);
+  function pointToSegmentDistance(mouse, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (dx === 0 && dy === 0) return Math.hypot(mouse.x - a.x, mouse.y - a.y);
+    const t = ((mouse.x - a.x) * dx + (mouse.y - a.y) * dy) / (dx*dx + dy*dy);
+    const projX = a.x + Math.max(0, Math.min(1, t)) * dx;
+    const projY = a.y + Math.max(0, Math.min(1, t)) * dy;
+    return Math.hypot(mouse.x - projX, mouse.y - projY);
+  }
 
-  // Botón para centrar la cámara en las líneas
-  const centerLinesBtn = document.createElement('button');
-  centerLinesBtn.textContent = 'Centrar';
-  centerLinesBtn.style.position = 'absolute';
-  centerLinesBtn.style.top = '90px';
-  centerLinesBtn.style.right = '10px';
-  centerLinesBtn.style.zIndex = '1000';
-  centerLinesBtn.onclick = () => {
-    if (allPositions.length > 0) {
-      const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
-      viewer.camera.flyToBoundingSphere(boundingSphere, {
-        duration: 2.5,
-        offset: new Cesium.HeadingPitchRange(
-          Cesium.Math.toRadians(0),
-          Cesium.Math.toRadians(-35),
-          boundingSphere.radius * 5.0
-        )
-      });
-    }
-  };
-  document.body.appendChild(centerLinesBtn);
 });
