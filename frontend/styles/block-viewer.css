@@ -16,7 +16,7 @@ body {
     z-index: 1;
 }
 
-/* ===== PANEL DE INFORMACIÓN (ARRIBA) ===== */
+/* ===== PANEL DE INFORMACIÓN ===== */
 #infoPanel {
     position: fixed;
     top: 20px;

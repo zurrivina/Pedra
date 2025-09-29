@@ -1,96 +1,177 @@
 /* ===== ESTILOS GENERALES ===== */
 body {
-  font-family: Arial, sans-serif;
-  background: #000;
-  /* margin, padding y overflow ya se manejan en map.css */
+  font-family: 'Open Sans', Arial, sans-serif;
+  background: #f8f8f8; 
+  color: #333;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-/* ===== BARRA DE HERRAMIENTAS ===== */
-#toolbar {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 999;
-  background: rgba(42, 42, 42, 0.8);
-  padding: 10px;
-  border-radius: 5px;
-  display: flex;
-  flex-direction: column;
-  backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-#toolbar button {
-  margin: 5px;
-  padding: 8px 12px;
-  background: #4CAF50;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.3s ease;
-  min-width: 120px;
-}
-
-#toolbar button:hover {
-  background: #45a049;
-  transform: translateY(-1px);
-}
-
-#toolbar button:active {
-  transform: translateY(0);
+/* ===== CONTENEDOR CESIUM ===== */
+#cesiumContainer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
 }
 
 /* ===== PANEL DE INFORMACIÓN ===== */
 #infoPanel {
-  position: absolute;
-  top: 100px;
-  right: 20px;
-  background: rgba(42, 42, 42, 0.9);
-  padding: 20px;
-  border-radius: 8px;
-  color: white;
-  z-index: 1000;
-  max-width: 300px;
-  display: none;
-  backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    position: fixed;
+    top: 20px;
+    left: 20px; 
+    max-width: 260px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 14px 16px; /* menos padding */
+    border-radius: 8px;
+    color: #2c5530;
+    z-index: 1999;
+    font-size: 14px; /* un poco más pequeño */
+    line-height: 1.2; /* más compacto */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    backdrop-filter: blur(8px);
+    border-left: 4px solid #2c5530;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+#infoPanel p {
+    margin: 2px 0;
 }
 
 #infoPanel h3 {
-  margin-top: 0;
-  color: #4CAF50;
-  border-bottom: 1px solid #4CAF50;
-  padding-bottom: 10px;
-  margin-bottom: 15px;
+    margin-top: 0;
+    color: #2c5530;
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    border-bottom: 1px solid rgba(44, 85, 48, 0.2);
+    padding-bottom: 4px;
+    margin-bottom: 8px;
 }
 
-/* ===== FORMULARIOS, POPUPS, BOTONES Y CHECKBOXES ===== */
-/* Mantener solo estilos que no interfieren con map.css */
-.form-group { margin-bottom: 15px; }
-.form-group label { display: block; margin-bottom: 5px; color: #ccc; font-size: 14px; }
-.form-group input[type="text"],
-.form-group input[type="number"] {
-  background: #333; border: 1px solid #555; color: white; border-radius: 4px; padding: 8px;
+#infoPanel label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #333;
+  display: block;
+  margin-bottom: 2px; /* casi pegado al input */
 }
-.form-group input[type="text"]:focus,
-.form-group input[type="number"]:focus {
-  border-color: #4CAF50; outline: none;
+
+/* ===== Inputs ===== */
+#infoPanel input[type="text"], 
+#infoPanel input[type="number"],
+#infoPanel input[type="checkbox"] {
+  display: block;
+  width: calc(100% - 4px);
+  max-width: 100%;
+  padding: 2px 6px;  /* más finito */
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 6px; /* separación mínima uniforme */
+  box-sizing: border-box;
 }
-.checkbox-container { display: flex; align-items: center; margin-bottom: 10px; }
-/* etc. manteniendo solo lo visual que no está en map.css */
+
+#infoPanel input:focus {
+  border-color: #6b8e23;
+  outline: none;
+}
+
+#infoPanel button {
+  margin-top: 6px; /* menos aire arriba */
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+/* ===== BARRA DE HERRAMIENTAS ===== */
+#toolbar {
+  position: fixed;
+  bottom: 35px;
+  left: 20px;
+  z-index: 2000;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 18px 24px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  backdrop-filter: blur(8px);
+  border-left: 4px solid #6b8e23;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  animation: fadeIn 0.4s ease-out;
+}
+
+#toolbar button {
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  transition: all 0.3s ease;
+  font-family: 'Montserrat', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-align: left;
+  position: relative;
+  min-width: 180px;
+}
+
+/* Botones diferenciados por color */
+#toolbar button.draw-btn { background: #2c5530; color: #fff; }
+#toolbar button.edit-btn { background: #6b8e23; color: #fff; }
+#toolbar button.export-btn { background: #8fbc8f; color: #2c5530; }
+#toolbar button.reset-btn { background: #ddd; color: #333; }
+
+/* Animación flecha en hover */
+#toolbar button::after {
+  content: "→";
+  position: absolute;
+  right: 15px;
+  transition: transform 0.3s ease;
+}
+
+#toolbar button:hover::after { transform: translateX(3px); }
+#toolbar button:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+#toolbar button:active { transform: translateY(0); }
+
+/* ===== POPUPS ===== */
+.popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 2px solid #333;
+  padding: 20px;
+  z-index: 3000;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  animation: fadeIn 0.3s ease-out;
+}
+
+.popup button {
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 5px;
+  border: none;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.popup #popupOk { background: #2c5530; color: #fff; }
+.popup #popupCancel { background: #ccc; color: #333; }
+
+.popup button:hover { opacity: 0.9; }
 
 /* ===== ANIMACIONES ===== */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-#infoPanel, .popup { animation: fadeIn 0.3s ease-out; }
-
-/* ===== SCROLLBAR PERSONALIZADO ===== */
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: rgba(42,42,42,0.5); border-radius: 4px; }
-::-webkit-scrollbar-thumb { background: #4CAF50; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #45a049; }

@@ -14,8 +14,6 @@ let allPositions = [];
 let labelData = [];
 let lineEntities = [];
 let labelEntities = [];
-let heading;
-let pitch;
 
 // =========================
 // Inicialización del viewer

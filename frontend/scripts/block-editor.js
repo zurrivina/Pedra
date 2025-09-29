@@ -1,9 +1,20 @@
-import { createViewer, loadTileset, loadLinesFromDb, loadConfig } from './block-utils.js';
+import { 
+    createViewer, 
+    loadTileset, 
+    loadLinesFromDb, 
+    addLabels, 
+    loadConfig, 
+    getColorByGrade, 
+    getLineWidthByGrade,
+    enableLabelSeparation
+} from './block-utils.js';
 
 const BACKEND_URL = window.BACKEND_URL;
 
-let cesiumToken = null;
 let tileset;
+let allPositions = [];
+let labelData = [];
+let lineEntities = [];
 
 // =========================
 // Inicialización del viewer
@@ -34,12 +45,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
         tileset = await loadTileset(viewer, school, sector, block);
+        const linesResult = await loadLinesFromDb(viewer, school, sector, block);
+        allPositions = linesResult.allPositions;
+        lineEntities = linesResult.lineEntities;
+        labelData = linesResult.labelData;
+        
     } catch (err) {
         console.error("Error cargando datos:", err);
     }
 
+    enableLabelSeparation(viewer);
+
+    if (allPositions.length > 0) {
+    const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
+    viewer.camera.flyToBoundingSphere(boundingSphere, {
+        duration: 1,
+        offset: new Cesium.HeadingPitchRange(
+        Cesium.Math.toRadians(0),
+        Cesium.Math.toRadians(-35),
+        boundingSphere.radius * 5
+        ),
+        complete: () => addLabels(viewer, labelData)
+    });
+    } else {
+    addLabels(viewer, labelData);
+    }
+
+
     // Variables de estado globales
-    let mode = 'draw';
+    let mode = 'edit';
     let isDrawing = false;
     let activeLinePoints = [];
     let activeLine;
@@ -74,10 +108,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 positions,
                 width: 5,
                 clampToGround: false,
-                material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.3, color: Cesium.Color.GREEN }),
+                material: new Cesium.PolylineGlowMaterialProperty({
+                    glowPower: 0.3,
+                    color: Cesium.Color.GREEN
+                }),
                 arcType: Cesium.ArcType.NONE,
             },
             customAttributes: {
+                id: lineData.id,
                 type: 'line',
                 pointCount: positions.length,
                 grado: lineData.grado ?? '',
@@ -94,6 +132,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         return lineEntity;
     }
+
 
     // Dibujar línea dinámica mientras se hace click
     function drawDynamicLine() {
@@ -178,6 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             let minHeight = Number.POSITIVE_INFINITY;
             let maxHeight = Number.NEGATIVE_INFINITY;
 
+
             for (let i = 1; i < activeLinePoints.length; i++) {
                 longitud += Cesium.Cartesian3.distance(activeLinePoints[i - 1], activeLinePoints[i]);
             }
@@ -190,12 +230,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const altura = maxHeight - minHeight;
 
+            const lineColor = getColorByGrade(pendingLineAttrs.grado);
+            const lineWidth = getLineWidthByGrade(pendingLineAttrs.grado);
+
             const finishedLine = viewer.entities.add({
                 polyline: {
                     positions: activeLinePoints.slice(),
-                    width: 5,
+                    width: lineWidth,
                     clampToGround: false,
-                    material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.3, color: Cesium.Color.GREEN }),
+                    material: new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.4)),
                     arcType: Cesium.ArcType.NONE
                 },
                 customAttributes: {
@@ -257,7 +300,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             z-index: 9999;
         `;
         popup.innerHTML = `
-            <h3>Completa los atributos de la línea</h3>
+            <h3>Completa los atributos del problema</h3>
             <label>Grado:<br><input id="popupGrado" type="text"></label><br><br>
             <label>Nombre:<br><input id="popupNombre" type="text"></label><br><br>
             <label>SitStart:<br><input id="popupSitStart" type="checkbox"></label><br><br>
@@ -295,7 +338,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (entity.customAttributes?.type === 'line') {
             const attrs = entity.customAttributes;
             panel.innerHTML = `
-                <b>Línea seleccionada</b><br><br>
+                <b>Problema seleccionado</b><br><br>
                 <label>Grado:<br><input id="attrGrado" type="text" value="${attrs.grado}"></label><br><br>
                 <label>Nombre:<br><input id="attrNombre" type="text" value="${attrs.nombre}"></label><br><br>
                 <label>SitStart:<br><input id="attrSitStart" type="checkbox" ${attrs.sitstart ? 'checked' : ''}></label><br><br>
@@ -344,9 +387,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function clearSelection() {
         if (selectedEntity) {
+            console.log("Resetting entity", selectedEntity);
+            const lineColor = getColorByGrade(selectedEntity.customAttributes.grado);
+            const lineWidth = getLineWidthByGrade(selectedEntity.customAttributes.grado);
             if (selectedEntity.point) selectedEntity.point.color = Cesium.Color.YELLOW;
-            if (selectedEntity.polyline) selectedEntity.polyline.material = new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.3, color: Cesium.Color.GREEN });
+            if (selectedEntity.polyline) selectedEntity.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.4));
+            if (selectedEntity.polyline) selectedEntity.polyline.width = lineWidth;
         }
+
         selectedEntity = null;
         showInfo(null);
     }
@@ -468,10 +516,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Alternar modo dibujo/edición
     const toggleModeBtn = document.createElement('button');
-    toggleModeBtn.textContent = "Modo: Dibujo";
+    toggleModeBtn.textContent = "Edición";
     toggleModeBtn.onclick = () => {
-        mode = mode === 'draw' ? 'edit' : 'draw';
-        toggleModeBtn.textContent = `Modo: ${mode === 'draw' ? 'Dibujo' : 'Edición'}`;
+        mode = mode === 'edit' ? 'draw' : 'edit';
+        toggleModeBtn.textContent = `${mode === 'draw' ? 'Edición' : 'Dibujo'}`;
         if (mode === 'draw') clearSelection();
     };
     toolbar.appendChild(toggleModeBtn);
@@ -493,7 +541,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Reiniciar línea activa
     const resetButton = document.createElement('button');
-    resetButton.textContent = "Cancelar edición";
+    resetButton.textContent = "Cancelar dibujo";
     resetButton.onclick = () => {
         if (activeLine) viewer.entities.remove(activeLine);
         if (floatingPoint) viewer.entities.remove(floatingPoint);
@@ -519,3 +567,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     enableVertexEditing();
 });
+
+function ajustarInfoPanel() {
+  const toolbar = document.getElementById('toolbar');
+  const infoPanel = document.getElementById('infoPanel');
+
+  if (!toolbar || !infoPanel) return;
+
+  const toolbarHeight = toolbar.offsetHeight;
+  const windowHeight = window.innerHeight;
+
+  // Dejar un margen de 10px entre ambos
+  const maxHeight = windowHeight - toolbarHeight - 150; 
+  // (35px del bottom del toolbar + 10px margen extra)
+
+  infoPanel.style.maxHeight = maxHeight + 'px';
+}
+
+// Ejecutar al cargar y al redimensionar
+window.addEventListener('load', ajustarInfoPanel);
+window.addEventListener('resize', ajustarInfoPanel);
