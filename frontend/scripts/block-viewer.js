@@ -14,6 +14,8 @@ let allPositions = [];
 let labelData = [];
 let lineEntities = [];
 let labelEntities = [];
+let heading;
+let pitch;
 
 // =========================
 // Inicialización del viewer
@@ -198,14 +200,26 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
   function highlightEntity(e) {
-    const lineColor = getColorByGrade(e.grado);
-    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(1.0));
-    e.polyline.width = 6;
+    const lineColor = getColorByGrade(e.customAttributes?.grado);
+    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.2));
+    e.polyline.width = 10;
+
+    const positions = e.polyline.positions.getValue(Cesium.JulianDate.now());
+    const { heading, pitch } = calculateDirectionToTileset(positions, tileset);
+
+    //zoom to the polyline
+    if (e.polyline.positions) {
+        const positions = e.polyline.positions.getValue(Cesium.JulianDate.now());
+        const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
+        viewer.camera.flyToBoundingSphere(boundingSphere, {
+        offset: new Cesium.HeadingPitchRange(heading, pitch, boundingSphere.radius * 5)
+        });
+    }
   }
 
   function resetEntity(e) {
-    const lineColor = getColorByGrade(e.grado);
-    const lineWidth = getLineWidthByGrade(e.grado);
+    const lineColor = getColorByGrade(e.customAttributes?.grado);
+    const lineWidth = getLineWidthByGrade(e.customAttributes?.grado);
     e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(1.0));
     e.polyline.width = lineWidth;
   }
@@ -230,4 +244,47 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
     return Math.hypot(mouse.x - projX, mouse.y - projY);
   }
 
+  function calculateDirectionToTileset(positions, tileset) {
+    if (positions.length < 2) return { heading: 0, pitch: -Cesium.Math.PI_OVER_FOUR };
+
+    // Punto medio entre inicio y fin
+    const start = positions[0];
+    const end = positions[positions.length - 1];
+    const midpoint = Cesium.Cartesian3.midpoint(start, end, new Cesium.Cartesian3());
+
+    // Centro del tileset
+    const tilesetCenter = tileset.boundingSphere.center;
+
+    // Convertir ambos a cartográficas
+    const midCarto = Cesium.Cartographic.fromCartesian(midpoint);
+    const targetCarto = Cesium.Cartographic.fromCartesian(tilesetCenter);
+
+    // Diferencias
+    const deltaLon = targetCarto.longitude - midCarto.longitude;
+    const deltaLat = targetCarto.latitude - midCarto.latitude;
+
+    // Heading (dirección horizontal)
+    let heading = Math.atan2(deltaLon, deltaLat);
+    if (heading < 0) heading += Cesium.Math.TWO_PI;
+
+    // Diferencia de altura
+    const deltaHeight = targetCarto.height - midCarto.height;
+
+    // Distancia horizontal en el plano
+    const horizontalDistance = Cesium.Cartesian3.distance(
+        Cesium.Cartesian3.fromRadians(midCarto.longitude, midCarto.latitude, 0),
+        Cesium.Cartesian3.fromRadians(targetCarto.longitude, targetCarto.latitude, 0)
+    );
+
+    // Pitch (inclinación vertical)
+    const pitch = -Math.atan2(deltaHeight, horizontalDistance);
+
+    return {
+        heading,
+        pitch
+    };
+}
+
 });
+
+

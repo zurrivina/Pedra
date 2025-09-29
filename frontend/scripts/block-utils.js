@@ -44,8 +44,8 @@ export function createViewer(containerId) {
   viewer.scene.globe.depthTestAgainstTerrain = false;
   viewer.scene.skyAtmosphere.show = false;
   viewer.scene.fog.enabled = false;
-  viewer.scene.globe.enableLighting = true;
-  viewer.shadows = true;
+  viewer.scene.globe.enableLighting = false;
+  viewer.shadows = false;
 
   if (!viewer.scene.pickPositionSupported) {
     console.warn("pickPosition no soportado");
