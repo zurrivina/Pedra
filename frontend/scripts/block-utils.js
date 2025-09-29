@@ -41,6 +41,10 @@ export function createViewer(containerId) {
     sceneMode: Cesium.SceneMode.SCENE3D
   });
 
+  const navigationHelpButton = new Cesium.NavigationHelpButton({
+    container : 'navigationHelpButtonContainer'
+  });
+
   viewer.scene.globe.depthTestAgainstTerrain = false;
   viewer.scene.skyAtmosphere.show = false;
   viewer.scene.fog.enabled = false;
