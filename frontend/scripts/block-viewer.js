@@ -201,8 +201,7 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
 
   function highlightEntity(e) {
     const lineColor = getColorByGrade(e.customAttributes?.grado);
-    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.2));
-    e.polyline.width = 10;
+    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.6));
 
     const positions = e.polyline.positions.getValue(Cesium.JulianDate.now());
     const { heading, pitch } = calculateDirectionToTileset(positions, tileset);
@@ -220,7 +219,7 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
   function resetEntity(e) {
     const lineColor = getColorByGrade(e.customAttributes?.grado);
     const lineWidth = getLineWidthByGrade(e.customAttributes?.grado);
-    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(1.0));
+    e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.4));
     e.polyline.width = lineWidth;
   }
 

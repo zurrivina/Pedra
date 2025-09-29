@@ -168,7 +168,7 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
           polyline: {
             positions,
             width: lineWidth,
-            material: lineColor.withAlpha(0.7),
+            material: lineColor.withAlpha(0.4),
             clampToGround: false,
             arcType: Cesium.ArcType.NONE,
             shadows: Cesium.ShadowMode.ENABLED
@@ -240,43 +240,42 @@ function calculateLineLength(positions) {
  */
 export function addLabels(viewer, labelData) {
   const createdLabels = [];
-  
+
   labelData.forEach(data => {
     const labelColor = data.color || getColorByGrade(data.grado);
-    
+
     const entity = viewer.entities.add({
       position: data.position,
       label: {
-        text: `${data.nombre ?? 'Sin nombre'}\n${data.grado ?? ''}`,
-        font: '600 13px "Montserrat", "Helvetica Neue", Arial, sans-serif',
-        fillColor: labelColor.withAlpha(0.9),
+        text: `${data.grado ?? ''}`,
+        font: '600 25px "Montserrat", "Helvetica Neue", Arial, sans-serif',
+        fillColor: labelColor.withAlpha(0.70),
         outlineColor: Cesium.Color.BLACK,
-        outlineWidth: 6,
+        outlineWidth: 2,
         style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        verticalOrigin: Cesium.VerticalOrigin.CENTER,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
         horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-        pixelOffset: new Cesium.Cartesian2(0, 0),
-        scale: 1.0,
-        showBackground: false, // Sin fondo
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        show: true,
-        scaleByDistance: new Cesium.NearFarScalar(500, 1.0, 5000, 0.7),
-        heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-        translucencyByDistance: new Cesium.NearFarScalar(500, 1.0, 3000, 0.8),
-        pixelOffsetScaleByDistance: new Cesium.NearFarScalar(500, 1.0, 5000, 0.5)
+        pixelOffset: new Cesium.Cartesian2(0, -22),
+        eyeOffset: new Cesium.Cartesian3(0, 0, -0.5),
+        scaleByDistance: new Cesium.NearFarScalar(150, 1.0, 5000, 0.5),
+        translucencyByDistance: new Cesium.NearFarScalar(2500, 1.0, 8000, 0.0),
+        heightReference: Cesium.HeightReference.CLAMP_TO_3D_TILE,
+        disableDepthTestDistance: undefined,
       },
-      customAttributes: { 
+      customAttributes: {
         type: 'label',
         originalData: data,
-        linePositions: data.linePositions // Guardar posiciones de la línea para verificar visibilidad
+        linePositions: data.linePositions
       }
     });
+
     createdLabels.push(entity);
   });
 
   enableLabelSeparation(viewer);
   return createdLabels;
 }
+
 
 /**
  * Calcula la posición óptima para colocar el label de una línea
