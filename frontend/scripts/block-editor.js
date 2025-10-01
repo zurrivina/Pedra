@@ -97,43 +97,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // Añadir línea desde datos existentes
-    function addLineFromData(lineData) {
-        const positions = lineData.positions.map(pos =>
-            Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, pos.height)
-        );
-
-        const lineEntity = viewer.entities.add({
-            polyline: {
-                positions,
-                width: 5,
-                clampToGround: false,
-                material: new Cesium.PolylineGlowMaterialProperty({
-                    glowPower: 0.3,
-                    color: Cesium.Color.GREEN
-                }),
-                arcType: Cesium.ArcType.NONE,
-            },
-            customAttributes: {
-                id: lineData.id,
-                type: 'line',
-                pointCount: positions.length,
-                grado: lineData.grado ?? '',
-                nombre: lineData.nombre ?? '',
-                sitstart: Boolean(lineData.sitstart),
-                longitud: lineData.longitud ?? 0,
-                altura: lineData.altura ?? 0,
-            }
-        });
-
-        // Puntos extremos
-        createPoint(positions[0]);
-        createPoint(positions[positions.length - 1]);
-
-        return lineEntity;
-    }
-
-
     // Dibujar línea dinámica mientras se hace click
     function drawDynamicLine() {
         if (activeLine) viewer.entities.remove(activeLine);
@@ -233,7 +196,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const lineColor = getColorByGrade(pendingLineAttrs.grado);
             const lineWidth = getLineWidthByGrade(pendingLineAttrs.grado);
 
-            const finishedLine = viewer.entities.add({
+            viewer.entities.add({
                 polyline: {
                     positions: activeLinePoints.slice(),
                     width: lineWidth,
@@ -344,6 +307,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <label>SitStart:<br><input id="attrSitStart" type="checkbox" ${attrs.sitstart ? 'checked' : ''}></label><br><br>
                 <label>Longitud (m):<br><input type="text" value="${attrs.longitud.toFixed(2)}" readonly></label><br><br>
                 <label>Altura (m):<br><input type="text" value="${attrs.altura.toFixed(2)}" readonly></label><br><br>
+                <button id="updateProblemBtn">Actualizar problema</button>
                 <button id="deleteProblemBtn">Eliminar problema</button>
             `;
 
@@ -359,6 +323,42 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('attrSitStart').addEventListener('change', e => {
                 attrs.sitstart = e.target.checked;
                 updateLinesData();
+            });
+
+            //Actualizar problema
+            document.getElementById('updateProblemBtn').addEventListener('click', async () => {
+                if (!attrs.id) {
+                    alert("No se puede actualizar: id del problema no definido");
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`${BACKEND_URL}/api/v1/problem/${attrs.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            grado: attrs.grado,
+                            nombre: attrs.nombre,
+                            sitstart: attrs.sitstart,
+                            longitud: attrs.longitud,
+                            altura: attrs.altura,
+                            positions: entity.polyline.positions.getValue(Cesium.JulianDate.now()).map(p => {
+                                const c = Cesium.Cartographic.fromCartesian(p);
+                                return {
+                                    lat: Cesium.Math.toDegrees(c.latitude),
+                                    lon: Cesium.Math.toDegrees(c.longitude),
+                                    height: c.height
+                                };
+                            })
+                        })
+                    });
+                    if (!response.ok) throw new Error(`Error actualizando problema: ${response.status}`);
+                    alert("Problema actualizado correctamente");
+                } catch (err) {
+                    console.error(err);
+                    alert(`Error actualizando problema: ${err.message}`);
+                }
+                await loadLinesFromDb(viewer, school, sector, block);
             });
 
             // Eliminar problema

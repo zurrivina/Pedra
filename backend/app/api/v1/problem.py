@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import flag_modified
+
 import uuid
 from app.models.problem import Problem
 from app.models.block import Block
@@ -77,7 +79,7 @@ async def get_problems(school: str, sector: str, block: str, db: AsyncSession = 
     return problems
 
 @router.post("/{school}/{sector}/{block}/new-problem", status_code=201)
-async def create_problem_for_block(
+async def create_problem(
     school: str,
     sector: str,
     block: str,
@@ -100,13 +102,11 @@ async def create_problem_for_block(
     if not problem_data.get("nombre"):
         raise HTTPException(status_code=400, detail="nombre es obligatorio")
 
-    # Buscar la escuela
     result = await db.execute(select(School).where(School.name == school))
     school_obj = result.scalars().first()
     if not school_obj:
         raise HTTPException(status_code=404, detail=f"Escuela '{school}' no encontrada")
 
-    # Buscar el sector dentro de la escuela
     result = await db.execute(
         select(Sector).where(Sector.name == sector, Sector.school_id == school_obj.id)
     )
@@ -114,7 +114,6 @@ async def create_problem_for_block(
     if not sector_obj:
         raise HTTPException(status_code=404, detail=f"Sector '{sector}' no encontrado en la escuela '{school}'")
 
-    # Buscar el bloque dentro del sector
     result = await db.execute(
         select(Block).where(Block.name == block, Block.sector_id == sector_obj.id)
     )
@@ -122,7 +121,6 @@ async def create_problem_for_block(
     if not block_obj:
         raise HTTPException(status_code=404, detail=f"Bloque '{block}' no encontrado en el sector '{sector}'")
 
-    # Evitar duplicados dentro del bloque
     result = await db.execute(
         select(Problem).where(
             Problem.name == problem_data["nombre"],
@@ -132,7 +130,6 @@ async def create_problem_for_block(
     if result.scalars().first():
         raise HTTPException(status_code=400, detail="Ya existe un problema con ese nombre en este bloque")
 
-    # Crear problema
     problem = Problem(
         id=uuid.uuid4(),
         name=problem_data.get("nombre"),
@@ -180,3 +177,50 @@ async def delete_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
         "positions": problem.positions,
     }
 
+@router.put("/problem/{problem_id}", status_code=200)
+async def update_problem(problem_id: str, problem_data: dict, db: AsyncSession = Depends(get_db)):
+    """
+    Actualiza un problema existente. 
+    problem_data puede contener:
+    {
+        "nombre": "Nuevo nombre",
+        "grado": "6c",
+        "sitstart": true,
+        "longitud": 4.5,
+        "altura": 4.0,
+        "positions": [{"lon": -8.123, "lat": 42.123, "height": 3.5}, ...]
+    }
+    """
+    result = await db.execute(select(Problem).where(Problem.id == problem_id))
+    problem = result.scalars().first()
+
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+
+    if "nombre" in problem_data:
+        problem.name = problem_data["nombre"]
+    if "grado" in problem_data:
+        problem.grade = problem_data["grado"]
+    if "sitstart" in problem_data:
+        problem.sitstart = problem_data["sitstart"]
+    if "longitud" in problem_data:
+        problem.longitud = problem_data["longitud"]
+    if "altura" in problem_data:
+        problem.altura = problem_data["altura"]
+    if "positions" in problem_data:
+        problem.positions = problem_data["positions"]
+        flag_modified(problem, "positions")  # importante si es JSON/JSONB
+
+    db.add(problem)
+    await db.commit()
+    await db.refresh(problem)
+
+    return {
+        "id": str(problem.id),
+        "nombre": problem.name,
+        "grado": problem.grade,
+        "sitstart": problem.sitstart,
+        "longitud": problem.longitud,
+        "altura": problem.altura,
+        "positions": problem.positions,
+    }
