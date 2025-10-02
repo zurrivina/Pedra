@@ -19,18 +19,18 @@ body {
 /* ===== PANEL DE INFORMACIÓN ===== */
 #infoPanel {
     position: fixed;
-    top: 20px;
+    top: 250px;
     left: 20px; 
     max-width: 260px;
     overflow-y: auto;
     overflow-x: hidden;
     background: rgba(255, 255, 255, 0.92);
-    padding: 14px 16px; /* menos padding */
+    padding: 14px 16px;
     border-radius: 8px;
     color: #2c5530;
     z-index: 1999;
-    font-size: 14px; /* un poco más pequeño */
-    line-height: 1.2; /* más compacto */
+    font-size: 14px;
+    line-height: 1.2;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     backdrop-filter: blur(8px);
     border-left: 4px solid #2c5530;
@@ -58,7 +58,7 @@ body {
   font-weight: 500;
   color: #333;
   display: block;
-  margin-bottom: 2px; /* casi pegado al input */
+  margin-bottom: 2px;
 }
 
 /* ===== Inputs ===== */
@@ -68,11 +68,11 @@ body {
   display: block;
   width: calc(100% - 4px);
   max-width: 100%;
-  padding: 2px 6px;  /* más finito */
+  padding: 2px 6px;
   border: 1px solid #bbb;
   border-radius: 4px;
   font-size: 13px;
-  margin-bottom: 6px; /* separación mínima uniforme */
+  margin-bottom: 6px;
   box-sizing: border-box;
 }
 
@@ -82,7 +82,7 @@ body {
 }
 
 #infoPanel button {
-  margin-top: 6px; /* menos aire arriba */
+  margin-top: 6px;
   font-size: 13px;
   padding: 6px 10px;
 }
@@ -90,19 +90,16 @@ body {
 /* ===== BARRA DE HERRAMIENTAS ===== */
 #toolbar {
   position: fixed;
-  bottom: 35px;
+  top: 20px;
   left: 20px;
   z-index: 2000;
-  background: rgba(255, 255, 255, 0.92);
-  padding: 18px 24px;
+  padding: 18px 0px;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  backdrop-filter: blur(8px);
-  border-left: 4px solid #6b8e23;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   animation: fadeIn 0.4s ease-out;
+  align-items: flex-start;
 }
 
 #toolbar button {
@@ -119,24 +116,42 @@ body {
   letter-spacing: 0.5px;
   text-align: left;
   position: relative;
-  min-width: 180px;
+  min-width: 100px;
+  max-width: 170px;
+  margin-left: 0;
+  border-left: 4px solid #2c5530;
 }
 
+#toolbar #modeIndicator {
+    padding: 12px 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: white;
+    cursor: pointer;
+    text-align: left;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    font-family: 'Montserrat', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: left;
+    position: relative;
+    min-width: 100px;
+    max-width: 170px;
+    margin-left: 0;
+}
+
+#toolbar #modeIndicator.mode-edit { background: #007bff; }
+#toolbar #modeIndicator.mode-draw { background: #28a745; }
+
+#toolbar #modeIndicator:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+#toolbar #modeIndicator:active { transform: translateY(0); }
+
 /* Botones diferenciados por color */
-#toolbar button.draw-btn { background: #2c5530; color: #fff; }
-#toolbar button.edit-btn { background: #6b8e23; color: #fff; }
+#toolbar button.add-block-btn { background: #89a38d; color: #34492b; }
 #toolbar button.export-btn { background: #8fbc8f; color: #2c5530; }
 #toolbar button.reset-btn { background: #ddd; color: #333; }
 
-/* Animación flecha en hover */
-#toolbar button::after {
-  content: "→";
-  position: absolute;
-  right: 15px;
-  transition: transform 0.3s ease;
-}
-
-#toolbar button:hover::after { transform: translateX(3px); }
 #toolbar button:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
 #toolbar button:active { transform: translateY(0); }
 

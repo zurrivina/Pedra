@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeLinePoints = [];
     isDrawing = false;
     pendingLineAttrs = null;
-}
+    }
 
     function showLineAttrsPopup(onConfirm, onCancel) {
         if (popup) popup.remove();
@@ -514,15 +514,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     // =========================
     const toolbar = document.getElementById('toolbar');
 
-    // Alternar modo dibujo/edición
-    const toggleModeBtn = document.createElement('button');
-    toggleModeBtn.textContent = "Edición";
-    toggleModeBtn.onclick = () => {
+    // Indicador de modo
+    const modeIndicator = document.createElement('div');
+    modeIndicator.id = 'modeIndicator';
+    modeIndicator.className = 'mode-edit';
+    modeIndicator.textContent = 'Modo: Edición';
+    modeIndicator.onclick = () => {
         mode = mode === 'edit' ? 'draw' : 'edit';
-        toggleModeBtn.textContent = `${mode === 'draw' ? 'Edición' : 'Dibujo'}`;
+        modeIndicator.className = mode === 'edit' ? 'mode-edit' : 'mode-draw';
+        modeIndicator.textContent = mode === 'edit' ? 'Modo: Edición' : 'Modo: Dibujo';
+
         if (mode === 'draw') clearSelection();
     };
-    toolbar.appendChild(toggleModeBtn);
+    toolbar.appendChild(modeIndicator);
+
+    // Centrar vista
+    const centerBtn = document.createElement('button');
+    centerBtn.id = 'center-btn';
+    centerBtn.textContent = 'Centrar';
+    centerBtn.onclick = () => {
+        if (allPositions.length > 0) {
+            const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
+            viewer.camera.flyToBoundingSphere(boundingSphere, {
+                duration: 2.5,
+                offset: new Cesium.HeadingPitchRange(
+                    Cesium.Math.toRadians(0),
+                    Cesium.Math.toRadians(-35),
+                    boundingSphere.radius * 5.0
+                )
+            });
+        } else if (tileset) {
+            viewer.zoomTo(tileset);
+        } else {
+            console.warn('No hay elementos para centrar');
+        }
+    };
+    toolbar.appendChild(centerBtn);
 
     // Exportar JSON
     const exportButton = document.createElement('button');
@@ -566,24 +593,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     enableVertexEditing();
-});
+    });
 
-function ajustarInfoPanel() {
-  const toolbar = document.getElementById('toolbar');
-  const infoPanel = document.getElementById('infoPanel');
-
-  if (!toolbar || !infoPanel) return;
-
-  const toolbarHeight = toolbar.offsetHeight;
-  const windowHeight = window.innerHeight;
-
-  // Dejar un margen de 10px entre ambos
-  const maxHeight = windowHeight - toolbarHeight - 150; 
-  // (35px del bottom del toolbar + 10px margen extra)
-
-  infoPanel.style.maxHeight = maxHeight + 'px';
-}
-
-// Ejecutar al cargar y al redimensionar
-window.addEventListener('load', ajustarInfoPanel);
-window.addEventListener('resize', ajustarInfoPanel);
