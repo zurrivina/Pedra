@@ -53,28 +53,24 @@ async def get_blocks(db: AsyncSession = Depends(get_db)):
 @router.get("/{sector_id}/blocks")
 async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db)):
     try:
-        sector_result = await db.execute(select(Sector).where(Sector.id == sector_id))
-        sector = sector_result.scalar_one_or_none()
-        if not sector:
-            raise HTTPException(status_code=404, detail="Sector not found for this school")
         result = await db.execute(
             select(
-                Block.id,
-                Block.name,
-                geofunc.ST_AsText(Block.point).label("point"),
-                Block.sector_id,
-                Block.sector_name,
-                Block.school_id,
-                Block.school_name,
-                Block.problems
-            ).where(Block.sector_id == sector.id)
+                Block
+            ).where(
+                Block.sector_id == sector_id
+            ).options(
+            selectinload(Block.school),
+            selectinload(Block.sector),
+            selectinload(Block.problems)
+            )
         )
-        rows = result.all()
+        blocks = result.scalars().all()
+
 
         features = []
-        for row in rows:
+        for b in blocks:
             try:
-                geometry = wkt_to_geojson(row.area)
+                geometry = wkt_to_geojson(b.point)
             except:
                 geometry = None
 
@@ -82,13 +78,13 @@ async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db))
                 "type": "Feature",
                 "geometry": geometry,
                 "properties": {
-                    "id": str(row.id),
-                    "name": row.name,
-                    "sector_id": str(row.sector_id),
-                    "sector_name": str(row.sector_name),
-                    "school_id": str(row.school_id),
-                    "school_name": str(row.school_name),
-                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in row.problems]
+                    "id": str(b.id),
+                    "name": b.name,
+                    "sector_id": str(b.sector_id),
+                    "sector_name": str(b.sector_name),
+                    "school_id": str(b.school_id),
+                    "school_name": str(b.school_name),
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in b.problems]
                 }
             })
 

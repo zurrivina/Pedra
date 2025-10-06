@@ -51,21 +51,21 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
     try:
         result = await db.execute(
             select(
-                Sector.id,
-                Sector.name,
-                geofunc.ST_AsText(Sector.area).label("area"),
-                Sector.school_id,
-                Sector.school_name,
-                Sector.blocks,
-                Sector.problems
-            ).where(Sector.school_id == school_id)
+                Sector
+            ).where(
+                Sector.school_id == school_id
+            ).options(
+            selectinload(Sector.school),
+            selectinload(Sector.blocks),
+            selectinload(Sector.problems)
+            )
         )
-        rows = result.all()
+        sectors = result.scalars().all()
 
         features = []
-        for row in rows:
+        for s in sectors:
             try:
-                geometry = wkt_to_geojson(row.area)
+                geometry = wkt_to_geojson(s.area)
             except:
                 geometry = None
 
@@ -73,13 +73,12 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
                 "type": "Feature",
                 "geometry": geometry,
                 "properties": {
-                    "id": str(row.id),
-                    "name": row.name,
-                    "school_id": str(row.school_id),
-                    "school_name": str(row.school_name),
-                    "blocks": [{"id": str(b.id), "name": b.name} for b in row.blocks],
-                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in row.problems]
-            
+                    "id": str(s.id),
+                    "name": s.name,
+                    "school_id": str(s.school_id),
+                    "school_name": str(s.school_name),
+                    "blocks": [{"id": str(b.id), "name": b.name} for b in s.blocks],
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in s.problems]
                 }
             })
 
