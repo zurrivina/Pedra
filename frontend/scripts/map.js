@@ -99,7 +99,7 @@ function loadSectorsForSchool(school) {
   if (schoolLoadedSectors[schoolId]) return;
   schoolLoadedSectors[schoolId] = true;
 
-  fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors/geojson`)
+  fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors`)
     .then(r => {
       if (!r.ok) throw new Error(`No se pudo cargar sectores de school ${schoolId}`);
       return r.json();
@@ -118,7 +118,7 @@ function loadBlocksForSector(sector) {
   if (sectorLoadedBlocks[sectorId]) return;
   sectorLoadedBlocks[sectorId] = true;
 
-  fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks/geojson`)
+  fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks`)
     .then(r => {
       if (!r.ok) throw new Error(`No se pudo cargar blocks de sector ${sectorId}`);
       return r.json();
@@ -280,7 +280,7 @@ function zoomToPolygonFeature(feature, type = 'School') {
 
 
 // ---------- CARGAR ESCUELAS ----------
-fetch(`${BACKEND_URL}/api/v1/schools/geojson`)
+fetch(`${BACKEND_URL}/api/v1/schools`)
   .then(r => r.json())
   .then(geojson => {
     const features = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
@@ -365,7 +365,7 @@ map.on('singleclick', function(evt) {
 
     zoomToPolygonFeature(feature, 'Sector');
 
-    fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks/geojson`)
+    fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks`)
       .then(res => {
         if (!res.ok) throw new Error(`No se pudo cargar blocks de sector ${sectorId}`);
         return res.json();
@@ -399,7 +399,7 @@ map.on('singleclick', function(evt) {
 
     zoomToPolygonFeature(feature, 'School');
 
-    fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors/geojson`)
+    fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors`)
       .then(res => {
         if (!res.ok) throw new Error(`No se pudo cargar sectores de school ${schoolId}`);
         return res.json();
