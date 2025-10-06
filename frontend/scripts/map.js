@@ -292,21 +292,144 @@ fetch(`${BACKEND_URL}/api/v1/schools/geojson`)
 // ---------- CLICK MAPA ----------
 map.on('singleclick', function(evt) {
   const feature = map.forEachFeatureAtPixel(evt.pixel, f => f);
-  if (!feature) return;
+  if (!feature) {
+    const schools = schoolsSource.getFeatures();
+    let html = '<h2>Escuelas</h2>';
+    if (schools.length > 0) {
+      html += '<ul>';
+      schools.forEach(s => {
+        html += `<li>${s.get('name') || 'S.N.'}</li>`;
+      });
+      html += '</ul>';
+    } else {
+      html += '<p>No hay escuelas disponibles.</p>';
+    }
+    showInfo(html);
 
-  const props = feature.getProperties();
-  let type;
-  if (feature.get('isPolygon_school') === false) type = 'School';
-  else if (feature.get('isPolygon_sector') === false) type = 'Sector';
-  else type = 'Block';
+  } else if (feature.get('parentSector')) {
+    const props = feature.getProperties();
 
-  showInfo(`<b>${type}:</b> ${props.name || 'Sin nombre'}<br>`);
+    const blockId  = feature.get('id');
+    const blockName = feature.get('name');
 
-  // Zoom automático a polígono si es School o Sector
-  if (type === 'School' || type === 'Sector') {
-    zoomToPolygonFeature(feature, type);
+    const sectorId = feature.get('parentSector');
+    const sectorName = sectorsSource.getFeatures().find(s => s.get('id') === sectorId).get('name');
+
+    const schoolId = sectorsSource.getFeatures().find(s => s.get('id') === sectorId).get('parentSchool');
+    const schoolName = schoolsSource.getFeatures().find(s => s.get('id') === schoolId).get('name');
+
+    fetch(`${BACKEND_URL}/api/v1/${schoolName}/${sectorName}/${blockName}/problems`)
+      .then(res => {
+        if (!res.ok) throw new Error(`No se pudo cargar problemas del block ${blockId}`);
+        return res.json();
+      })
+      .then(problems => {
+  let html = `<h2>${props.name || 'S.N.'}</h2>`;
+
+  if (problems.length > 0) {
+    problems.sort((a, b) => {
+    const gradoA = (a.grado || '').toLowerCase();
+    const gradoB = (b.grado || '').toLowerCase();
+    if (gradoA < gradoB) return -1;
+    if (gradoA > gradoB) return 1;
+    return 0;
+
+  });
+    html += '<table style="border-collapse: collapse;">';
+    problems.forEach(p => {
+      html += `
+        <tr>
+          <td style="text-align: left; width: 10px;">${p.grado || 'Pro'}</td>
+          <td style="text-align: left; width: 10px;"></td>
+          <td style="text-align: left;">${p.nombre || 'S.N.'}</td>
+        </tr>
+      `;
+    });
+    html += '</table>';
+
+    html += `<a href="/${schoolName}/${sectorName}/${blockName}" target="_blank">Modelo 3D</a>`;
+  } else {
+    html += '<p>No hay problemas reportados.</p>';
+  }
+
+  showInfo(html);
+      })
+      .catch(err => {
+        console.error(err);
+        showInfo(`<h2>${props.name || 'S.N.'}</h2><p>Error cargando problemas.</p>`);
+      });
+
+  } else if (feature.get('parentSchool')) {
+    const props = feature.getProperties();
+    const sectorId = feature.get('id');
+
+    zoomToPolygonFeature(feature, 'Sector');
+
+    fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks/geojson`)
+      .then(res => {
+        if (!res.ok) throw new Error(`No se pudo cargar blocks de sector ${sectorId}`);
+        return res.json();
+      })
+      .then(geojson => {
+        const blocks = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+        blocks.forEach(b => b.set('parentSector', sectorId));
+        blocksSource.addFeatures(blocks);
+
+        let html = `<h2>${props.name || 'S.N.'}</h2>`;
+        if (blocks.length > 0) {
+          html += '<ul>';
+          blocks.forEach(b => {
+            html += `<li>${b.get('name') || 'S.N.'}</li>`;
+          });
+          html += '</ul>';
+        } else {
+          html += '<p>No hay blocks disponibles.</p>';
+        }
+
+        showInfo(html);
+      })
+      .catch(err => {
+        console.error(err);
+        showInfo(`<h2>${props.name || 'S.N.'}</h2><p>Error cargando blocks.</p>`);
+      });
+
+  } else if (feature) {
+    const props = feature.getProperties();
+    const schoolId = feature.get('id');
+
+    zoomToPolygonFeature(feature, 'School');
+
+    fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors/geojson`)
+      .then(res => {
+        if (!res.ok) throw new Error(`No se pudo cargar sectores de school ${schoolId}`);
+        return res.json();
+      })
+      .then(geojson => {
+        const sectors = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+        sectors.forEach(s => s.set('parentSchool', schoolId));
+        sectorsSource.addFeatures(sectors);
+
+        let html = `<h2>${props.name || 'S.N.'}</h2>`;
+        if (sectors.length > 0) {
+          html += '<ul>';
+          sectors.forEach(s => {
+            html += `<li>${s.get('name') || 'S.N.'}</li>`;
+          });
+          html += '</ul>';
+        } else {
+          html += '<p>No hay sectores disponibles.</p>';
+        }
+
+        showInfo(html);
+      })
+      .catch(err => {
+        console.error(err);
+        showInfo(`<h2>${props.name || 'S.N.'}</h2><p>Error cargando sectores.</p>`);
+      });
   }
 });
+
+// TODO: poder seleccionar desde la lista lateral
 
 // ---------- PANEL ----------
 function showInfo(html) {
