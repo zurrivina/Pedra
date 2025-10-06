@@ -326,7 +326,7 @@ map.on('singleclick', function(evt) {
       .then(problems => {
   let html = `<h2>${props.name || 'S.N.'}</h2>`;
 
-  if (problems.length > 0) {
+  if (problems.length >= 0) {
     problems.sort((a, b) => {
     const gradoA = (a.grado || '').toLowerCase();
     const gradoB = (b.grado || '').toLowerCase();
