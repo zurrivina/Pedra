@@ -7,6 +7,12 @@ class BlockSerializer(BaseModel):
     name: str
     point: str
 
+    sector_id: str
+    school_id: str
+
+    sector_name: str
+    school_name: str
+    
     problems: Optional[List[ProblemSerializer]] = []
 
     class Config:

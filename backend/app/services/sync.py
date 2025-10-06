@@ -5,17 +5,15 @@ from uuid import uuid4
 from math import atan2, sqrt, sin, cos, radians, degrees
 import numpy as np
 
-from shapely.geometry import Point, MultiPoint, Polygon
-from shapely.ops import unary_union
-from shapely.wkt import dumps as wkt_dumps
-from geoalchemy2.shape import from_shape
+from shapely.geometry import Point, MultiPoint, LineString
+from shapely.ops import transform
+from pyproj import Transformer
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from geoalchemy2 import WKTElement 
 from shapely.wkt import loads as wkt_loads
-import sqlalchemy as sa
 
 
 from app.models.school import School
@@ -74,75 +72,42 @@ def get_center_from_tileset(tileset_path: str):
         logger.error(f"Error leyendo {tileset_path}: {e}")
         return 0.0, 0.0
 
-def calculate_convex_hull_area(points: list, buffer_meters: float = 5):
+def calculate_convex_hull_area(points: list, buffer_meters: float = 5, utm_epsg: int = 32629):
     """
-    Recibe lista de shapely Points en coordenadas WGS84 (lon, lat),
+    Recibe lista de shapely Points en WGS84 (lon, lat),
     calcula convex hull y agrega buffer en metros.
     Maneja casos con 1, 2 o más puntos.
+    utm_epsg: EPSG de la zona UTM correspondiente a tus datos.
     """
     if not points:
         return None
 
-    # Caso con 1 punto: crear un círculo alrededor del punto
+    transformer_to_utm = Transformer.from_crs("epsg:4326", f"epsg:{utm_epsg}", always_xy=True)
+    transformer_to_wgs84 = Transformer.from_crs(f"epsg:{utm_epsg}", "epsg:4326", always_xy=True)
+
     if len(points) == 1:
-        point = points[0]
-        # Convertir buffer de metros a grados aprox
-        buffer_deg = buffer_meters / 111320  # 1 grado ≈ 111.32 km
-        circle = point.buffer(buffer_deg, resolution=16)  # 16 segmentos para el círculo
-        return circle
+        point_utm = transform(transformer_to_utm.transform, points[0])
+        buffered = point_utm.buffer(buffer_meters)
+        return transform(transformer_to_wgs84.transform, buffered)
 
-    # Caso con 2 puntos: crear un rectángulo alrededor de la línea
     elif len(points) == 2:
-        p1, p2 = points
-        # Calcular dirección y perpendicular
-        dx = p2.x - p1.x
-        dy = p2.y - p1.y
-        
-        # Normalizar y calcular perpendicular
-        length = sqrt(dx**2 + dy**2)
-        if length > 0:
-            dx /= length
-            dy /= length
-        else:
-            # Puntos coincidentes, tratar como 1 punto
-            buffer_deg = buffer_meters / 111320
-            return p1.buffer(buffer_deg, resolution=16)
-        
-        # Vector perpendicular (rotar 90 grados)
-        perp_dx = -dy
-        perp_dy = dx
-        
-        # Convertir buffer de metros a grados
-        buffer_deg = buffer_meters / 111320
-        
-        # Calcular los 4 puntos del rectángulo
-        p1_left = Point(p1.x + perp_dx * buffer_deg, p1.y + perp_dy * buffer_deg)
-        p1_right = Point(p1.x - perp_dx * buffer_deg, p1.y - perp_dy * buffer_deg)
-        p2_left = Point(p2.x + perp_dx * buffer_deg, p2.y + perp_dy * buffer_deg)
-        p2_right = Point(p2.x - perp_dx * buffer_deg, p2.y - perp_dy * buffer_deg)
-        
-        # Crear polígono del rectángulo
-        rectangle = Polygon([p1_left, p2_left, p2_right, p1_right, p1_left])
-        return rectangle
+        line_utm = transform(transformer_to_utm.transform, LineString([(p.x, p.y) for p in points]))
+        buffered = line_utm.buffer(buffer_meters, cap_style=1)
+        return transform(transformer_to_wgs84.transform, buffered)
 
-    # Caso con 3 o más puntos: convex hull normal
     else:
-        multipoint = MultiPoint(points)
-        hull = multipoint.convex_hull
-        
-        # Aplicar buffer
-        buffer_deg = buffer_meters / 111320
-        buffered_hull = hull.buffer(buffer_deg)
-        return buffered_hull
+        multipoint_utm = MultiPoint([transform(transformer_to_utm.transform, p) for p in points])
+        hull = multipoint_utm.convex_hull
+        buffered = hull.buffer(buffer_meters)
+        return transform(transformer_to_wgs84.transform, buffered)
 
 async def sync_schools_from_files(db: AsyncSession):
     """Crea/actualiza escuelas según subdirectorios de BASE_PATH."""
     if not os.path.exists(BASE_PATH):
-        print(f"No existe la ruta {BASE_PATH}")
+        logger.warning(f"No existe la ruta {BASE_PATH}")
         return []
 
     dirs = [d for d in os.listdir(BASE_PATH) if os.path.isdir(os.path.join(BASE_PATH, d))]
-
     existing_schools = {
         school.name: school for school in (await db.execute(select(School))).scalars().all()
     }
@@ -150,15 +115,16 @@ async def sync_schools_from_files(db: AsyncSession):
     procesados = []
     for dirname in dirs:
         if dirname in existing_schools:
+            logger.info(f"Escuela existente: {dirname}")
             school = existing_schools[dirname]
-            print(f"Escuela existente: {dirname}")
         else:
             school = School(id=uuid4(), name=dirname)
             db.add(school)
-            print(f"Escuela agregada: {dirname}")
+            logger.info(f"Escuela agregada: {dirname}")
         procesados.append(dirname)
 
-    await db.commit()
+    if procesados:
+        await db.commit()
     return procesados
 
 
@@ -174,24 +140,29 @@ async def sync_sectors_from_files(db: AsyncSession):
     procesados = []
     for school_name, school in existing_schools.items():
         school_path = os.path.join(BASE_PATH, school_name)
-        sector_dirs = [d for d in os.listdir(school_path) if os.path.isdir(os.path.join(school_path, d))]
+        if not os.path.exists(school_path):
+            continue
 
+        sector_dirs = [d for d in os.listdir(school_path) if os.path.isdir(os.path.join(school_path, d))]
         for sector_name in sector_dirs:
             if sector_name in existing_sectors:
-                sector = existing_sectors[sector_name]
-                print(f"Sector existente: {sector_name}")
+                logger.info(f"Sector existente: {sector_name}")
             else:
-                sector = Sector(id=uuid4(), name=sector_name, school_id=school.id)
+                sector = Sector(id=uuid4(), name=sector_name, school_id=school.id, school_name=school_name)
                 db.add(sector)
-                print(f"Sector agregado: {sector_name}")
+                logger.info(f"Sector agregado: {sector_name}")
             procesados.append(sector_name)
 
-    await db.commit()
+    if procesados:
+        await db.commit()
     return procesados
 
 
 async def sync_blocks_from_files(db: AsyncSession):
     """Crea/actualiza bloques según subdirectorios dentro de cada sector."""
+    existing_schools = {
+        school.name: school for school in (await db.execute(select(School))).scalars().all()
+    }
     existing_sectors = {
         sector.name: sector for sector in (await db.execute(select(Sector))).scalars().all()
     }
@@ -200,9 +171,9 @@ async def sync_blocks_from_files(db: AsyncSession):
     }
 
     procesados = []
-    for school_name in os.listdir(BASE_PATH):
+    for school_name, school in existing_schools.items():
         school_path = os.path.join(BASE_PATH, school_name)
-        if not os.path.isdir(school_path):
+        if not os.path.exists(school_path):
             continue
 
         for sector_name in os.listdir(school_path):
@@ -220,218 +191,157 @@ async def sync_blocks_from_files(db: AsyncSession):
                     continue
 
                 tileset_path = os.path.join(block_path, "tileset.json")
-                if os.path.exists(tileset_path):
-                    lon, lat = get_center_from_tileset(tileset_path)
-                else:
-                    logger.warning(f"No se encontró tileset.json en {block_name}, asignando (0,0)")
-                    lon, lat = 0.0, 0.0
+                lon, lat = get_center_from_tileset(tileset_path) if os.path.exists(tileset_path) else (0.0, 0.0)
 
                 if block_name in existing_blocks:
                     block = existing_blocks[block_name]
                     block.point = WKTElement(f"POINT({lon} {lat})", srid=4326)
-                    print(f"Bloque actualizado: {block_name}")
+                    logger.info(f"Bloque actualizado: {block_name}")
                 else:
                     block = Block(
-                        id=uuid4(), 
-                        name=block_name, 
+                        id=uuid4(),
+                        name=block_name,
                         sector_id=sector.id,
+                        sector_name=sector_name,
+                        school_id=school.id,
+                        school_name=school_name,
                         point=WKTElement(f"POINT({lon} {lat})", srid=4326)
-                        )
+                    )
                     db.add(block)
-                    print(f"Bloque agregado: {block_name}")
+                    logger.info(f"Bloque agregado: {block_name}")
 
                 procesados.append(block_name)
 
-    await db.commit()
+    if procesados:
+        await db.commit()
     return procesados
+
 
 async def sync_problems_from_files(db: AsyncSession):
     """
-    Recorre la estructura BASE_PATH/school/sector/block y, si existe un problems.json,
-    crea problemas asociados al bloque correspondiente.
+    Crea problemas para cada bloque según problems.json,
+    incluyendo block_name, sector_name y school_name.
     """
     nuevos = []
-
-    # Traer todos los bloques existentes con su sector y school
     existing_blocks = {
-        block.id: block for block in (await db.execute(select(Block))).scalars().all()
+        block.id: block for block in (await db.execute(select(Block).options(selectinload(Block.sector), selectinload(Block.school)))).scalars().all()
     }
 
-    for school_name in os.listdir(BASE_PATH):
-        school_path = os.path.join(BASE_PATH, school_name)
-        if not os.path.isdir(school_path):
+    for block in existing_blocks.values():
+        block_path = os.path.join(BASE_PATH, block.school.name, block.sector.name, block.name)
+        problems_path = os.path.join(block_path, "problems.json")
+        if not os.path.exists(problems_path):
             continue
 
-        for sector_name in os.listdir(school_path):
-            sector_path = os.path.join(school_path, sector_name)
-            if not os.path.isdir(sector_path):
-                continue
+        try:
+            with open(problems_path, "r", encoding="utf-8") as f:
+                problems_data = json.load(f)
 
-            for block_name in os.listdir(sector_path):
-                block_path = os.path.join(sector_path, block_name)
-                if not os.path.isdir(block_path):
+            bloque_nuevos = []
+            for item in problems_data:
+                name = item.get("nombre")
+                if not name:
                     continue
 
-                # Obtener el bloque correspondiente
-                block = next((b for b in existing_blocks.values() if b.name == block_name), None)
-                if not block:
-                    logger.warning(f"Bloque {block_name} no encontrado en DB, omitiendo problemas")
+                existing_problem = await db.execute(
+                    select(Problem).where(Problem.name == name, Problem.block_id == block.id)
+                )
+                if existing_problem.scalars().first():
                     continue
 
-                problems_path = os.path.join(block_path, "problems.json")
-                if not os.path.exists(problems_path):
-                    continue
+                problem = Problem(
+                    id=uuid4(),
+                    name=name,
+                    block_id=block.id,
+                    sector_id=block.sector_id,
+                    school_id=block.school_id,
+                    block_name=block.name,
+                    sector_name=block.sector_name,
+                    school_name=block.school_name,
+                    grade=item.get("grado"),
+                    sitstart=item.get("sitstart"),
+                    length=item.get("longitud"),
+                    height=item.get("altura"),
+                    positions=item.get("positions")
+                )
+                db.add(problem)
+                bloque_nuevos.append(name)
 
-                try:
-                    with open(problems_path, "r", encoding="utf-8") as f:
-                        problems_data = json.load(f)
+            if bloque_nuevos:
+                nuevos.extend(bloque_nuevos)
+                logger.info(f"Problemas añadidos para bloque {block.name}: {bloque_nuevos}")
 
-                    bloque_nuevos = []
-                    for item in problems_data:
-                        name = item.get("nombre")
-                        if not name:
-                            continue
-                        grade = item.get("grado")
-                        sitstart = item.get("sitstart")
-                        longitud = item.get("longitud")
-                        altura = item.get("altura")
-                        positions = item.get("positions")
-
-                        # Evitar duplicados: comprobar si ya existe problema con mismo nombre y bloque
-                        existing_problem = await db.execute(
-                            select(Problem).where(Problem.name == name, Problem.block_id == block.id)
-                        )
-                        if existing_problem.scalars().first():
-                            continue
-
-                        problem = Problem(
-                            id=uuid4(),
-                            name=name,
-                            block_id=block.id,
-                            grade=grade,
-                            sitstart=sitstart,
-                            longitud=longitud,
-                            altura=altura,
-                            positions=positions
-                        )
-                        db.add(problem)
-                        bloque_nuevos.append(name)
-
-                    if bloque_nuevos:
-                        nuevos.extend(bloque_nuevos)
-                        print(f"Problemas añadidos para bloque {block_name}: {bloque_nuevos}")
-
-                except Exception as e:
-                    logger.error(f"Error leyendo problems.json en {block_name}: {e}")
+        except Exception as e:
+            logger.error(f"Error leyendo problems.json en {block.name}: {e}")
 
     if nuevos:
         await db.commit()
-
     return nuevos
+
+
 
 async def update(db: AsyncSession, buffer_meters: float = 5):
     """
-    Actualiza escuelas, sectores, bloques y problemas según la estructura de directorios
-    y calcula áreas de sectores y escuelas usando convex hull + buffer.
+    Actualiza sectores y escuelas:
+      - Calcula áreas de sectores a partir de puntos de sus blocks (convex hull + buffer_meters)
+      - Calcula áreas de escuelas a partir de puntos de todos los blocks de sus sectores (convex hull + buffer_meters + 2)
     """
-    # --- Escuelas ---
-    escuelas_creadas = await sync_schools_from_files(db)
 
-    # --- Sectores ---
-    sectores_creados = await sync_sectors_from_files(db)
+    schools_updated = await sync_schools_from_files(db)
+    sectors_updated = await sync_sectors_from_files(db)
+    blocks_updated = await sync_blocks_from_files(db)
+    problems_updated = await sync_problems_from_files(db)
 
-    # --- Bloques ---
-    bloques_creados_actualizados = await sync_blocks_from_files(db)
-
-    # --- Problemas ---
-    problemas_creados = await sync_problems_from_files(db)
-    
-    # Cargar sectores con sus bloques
     sectors_stmt = select(Sector).options(selectinload(Sector.blocks))
     sectors_result = await db.execute(sectors_stmt)
     sectors = sectors_result.scalars().all()
-    
+
     for sector in sectors:
         points = []
-        print(f"Procesando sector: {sector.name}")
-        
-        # Consultar coordenadas directamente con SQL
-        coords_stmt = select(
-            Block.name, 
-            sa.func.ST_X(Block.point).label('lon'),
-            sa.func.ST_Y(Block.point).label('lat')
-        ).where(Block.sector_id == sector.id)
-        
-        coords_result = await db.execute(coords_stmt)
-        blocks_coords = coords_result.all()
-        
-        for block_name, lon, lat in blocks_coords:
-            if lon is not None and lat is not None:
-                points.append(Point(lon, lat))
-                print(f"  Bloque {block_name}: ({lon}, {lat})")
-            else:
-                print(f"  Bloque {block_name}: sin coordenadas")
-        
-        print(f"  Total puntos para sector {sector.name}: {len(points)}")
-        
+        for block in sector.blocks:
+            if block.point:
+                try:
+                    point = wkt_loads(str(block.point))
+                    points.append(Point(point.x, point.y))
+                except Exception as e:
+                    logger.error(f"Error leyendo punto del block {block.id}: {e}")
+
+        logger.info(f"Sector {sector.name} tiene {len(points)} puntos")
+
         if points:
             hull = calculate_convex_hull_area(points, buffer_meters=buffer_meters)
             if hull:
                 sector.area = WKTElement(hull.wkt, srid=4326)
-                print(f"  Área calculada para {sector.name}: {hull.wkt[:100]}...")
-            else:
-                print(f"  No se pudo calcular convex hull para {sector.name}")
-        else:
-            print(f"  Sector {sector.name} no tiene puntos válidos")
 
     await db.commit()
 
-    # --- Calcular área de escuelas ---
-    schools_stmt = select(School).options(selectinload(School.sectors))
+    schools_stmt = select(School).options(selectinload(School.sectors).selectinload(Sector.blocks))
     schools_result = await db.execute(schools_stmt)
     schools = schools_result.scalars().all()
-    
+
     for school in schools:
         points = []
         for sector in school.sectors:
-            if sector.area:
-                try:
-                    # Convertir Geometry a shapely Polygon
-                    if hasattr(sector.area, '__class__') and hasattr(sector.area, 'desc'):
-                        wkt_str = sector.area.desc
-                    else:
-                        wkt_str = str(sector.area)
-                    
-                    # Extraer coordenadas del polígono
-                    polygon = wkt_loads(wkt_str)
-                    
-                    # Agregar todos los puntos del polígono
-                    if hasattr(polygon, 'exterior'):
-                        points.extend(list(polygon.exterior.coords))
-                    elif hasattr(polygon, 'coords'):
-                        points.extend(list(polygon.coords))
-                    
-                except Exception as e:
-                    logger.error(f"Error procesando área del sector {sector.name}: {e}")
-        
+            for block in sector.blocks:
+                if block.point:
+                    try:
+                        point = wkt_loads(str(block.point))
+                        points.append(Point(point.x, point.y))
+                    except Exception as e:
+                        logger.error(f"Error leyendo punto del block {block.id} (school {school.name}): {e}")
+
+        logger.info(f"School {school.name} tiene {len(points)} puntos totales de sus blocks")
+
         if points:
-            # Convertir coordenadas a Points
-            point_objects = [Point(lon, lat) for lon, lat in points]
-            hull = calculate_convex_hull_area(point_objects, buffer_meters=buffer_meters)
-            
+            hull = calculate_convex_hull_area(points, buffer_meters=buffer_meters + 2)
             if hull:
                 school.area = WKTElement(hull.wkt, srid=4326)
-                print(f"School {school.name} area actualizada: {hull.wkt[:100]}...")
-            else:
-                logger.warning(f"No se pudo calcular convex hull para school {school.name}")
-        else:
-            logger.warning(f"School {school.name} no tiene sectores con áreas calculadas")
 
     await db.commit()
 
     return {
-        "schools_created_or_updated": escuelas_creadas,
-        "sectors_created_or_updated": sectores_creados,
-        "blocks_created_or_updated": bloques_creados_actualizados,
-        "problems_created": problemas_creados
+        "schools_created_or_updated": schools_updated,
+        "sectors_created_or_updated": sectors_updated,
+        "blocks_created_or_updated": blocks_updated,
+        "problems_created": problems_updated
     }

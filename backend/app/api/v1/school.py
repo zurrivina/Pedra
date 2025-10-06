@@ -16,64 +16,44 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Schools"])
-
-
-@router.get("/schools")
-async def list_schools(db: AsyncSession = Depends(get_db)):
-    try:
-        result = await db.execute(
-            select(School).options(selectinload(School.sectors))
-        )
-        schools = result.scalars().all()
-
-        data = []
-        for s in schools:
-
-            data.append({
-                "id": str(s.id),
-                "name": s.name,
-                "sectors": [{"id": str(sec.id), "name": sec.name} for sec in s.sectors]
-            })
-
-        return data
-
-    except Exception as e:
-        logger.error(f"Error obteniendo escuelas: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
     
-@router.get("/schools/geojson")
+@router.get("/schools")
 async def get_schools_geojson(db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(
-            select(
-                School.id,
-                School.name,
-                geofunc.ST_AsText(School.area).label("area")
+            select(School)
+            .options(
+                selectinload(School.sectors),
+                selectinload(School.blocks),
+                selectinload(School.problems)
             )
         )
-        rows = result.all()
+        schools = result.scalars().all()
 
         features = []
-        for row in rows:
-            if not row.area:
+        for school in schools:
+            if not school.area:
+                logger.warning(f"Escuela {school.id} no tiene área definida")
                 continue
 
             try:
-                geometry = wkt_to_geojson(row.area)
+                geometry = wkt_to_geojson(school.area)
                 if not geometry:
-                    logger.warning(f"Escuela {row.id} tiene geometría vacía")
+                    logger.warning(f"Escuela {school.id} tiene geometría vacía")
                     continue
             except Exception as e:
-                logger.error(f"Error parsing WKT for school {row.id}: {e}")
+                logger.error(f"Error parseando WKT para escuela {school.id}: {e}")
                 continue
 
             features.append({
                 "type": "Feature",
                 "geometry": geometry,
                 "properties": {
-                    "id": str(row.id),
-                    "name": row.name,
+                    "id": str(school.id),
+                    "name": school.name,
+                    "sectors": [{"id": str(s.id), "name": s.name} for s in getattr(school, "sectors", [])],
+                    "blocks": [{"id": str(b.id), "name": b.name} for b in getattr(school, "blocks", [])],
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in getattr(school, "problems", [])]
                 }
             })
 
@@ -83,6 +63,5 @@ async def get_schools_geojson(db: AsyncSession = Depends(get_db)):
         }
 
     except Exception as e:
-        logger.error(f"Error obteniendo escuelas: {e}")
+        logger.error(f"Error obteniendo escuelas: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
-    

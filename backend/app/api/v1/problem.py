@@ -23,9 +23,14 @@ async def list_problems(db: AsyncSession = Depends(get_db)):
             "name": p.name,
             "grade": p.grade,
             "sitstart": p.sitstart,
-            "longitud": p.longitud,
-            "altura": p.altura,
-            "block_id": str(p.block_id)
+            "length": p.length,
+            "height": p.height,
+            "block_id": str(p.block_id),
+            "block_name": p.block_name,
+            "sector_id": str(p.sector_id),
+            "sector_name": p.sector_name,
+            "school_id": str(p.school_id),
+            "school_name": p.school_name
         }
         for p in problems
     ]
@@ -33,18 +38,23 @@ async def list_problems(db: AsyncSession = Depends(get_db)):
 @router.get("/problem/{problem_id}")
 async def get_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Problem).where(Problem.id == problem_id))
-    problem = result.scalar_one_or_none()
-    if not problem:
+    p = result.scalar_one_or_none()
+    if not p:
         raise HTTPException(status_code=404, detail="Problem not found")
     return {
-        "id": str(problem.id),
-        "name": problem.name,
-        "grade": problem.grade,
-        "sitstart": problem.sitstart,
-        "longitud": problem.longitud,
-        "altura": problem.altura,
-        "block_id": str(problem.block_id)
-    }
+            "id": str(p.id),
+            "name": p.name,
+            "grade": p.grade,
+            "sitstart": p.sitstart,
+            "length": p.length,
+            "height": p.height,
+            "block_id": str(p.block_id),
+            "block_name": p.block_name,
+            "sector_id": str(p.sector_id),
+            "sector_name": p.sector_name,
+            "school_id": str(p.school_id),
+            "school_name": p.school_name
+        }
 
 @router.get("/{school}/{sector}/{block}/problems")
 async def get_problems(school: str, sector: str, block: str, db: AsyncSession = Depends(get_db)):
@@ -66,12 +76,17 @@ async def get_problems(school: str, sector: str, block: str, db: AsyncSession = 
     problems = [
         {
             "id": str(p.id),
-            "nombre": p.name,
-            "grado": p.grade,
+            "name": p.name,
+            "grade": p.grade,
             "sitstart": p.sitstart,
-            "longitud": p.longitud,
-            "altura": p.altura,
-            "positions": p.positions,
+            "length": p.length,
+            "height": p.height,
+            "block_id": str(p.block_id),
+            "block_name": p.block_name,
+            "sector_id": str(p.sector_id),
+            "sector_name": p.sector_name,
+            "school_id": str(p.school_id),
+            "school_name": p.school_name
         }
         for p in block_obj.problems
     ]
@@ -135,10 +150,15 @@ async def create_problem(
         name=problem_data.get("nombre"),
         grade=problem_data.get("grado"),
         sitstart=problem_data.get("sitstart"),
-        longitud=problem_data.get("longitud"),
-        altura=problem_data.get("altura"),
+        length=problem_data.get("longitud"),
+        height=problem_data.get("altura"),
         positions=problem_data.get("positions"),
         block_id=block_obj.id,
+        block_name=block_obj.name,
+        sector_id=sector_obj.id,
+        sector_name=sector_obj.name,
+        school_id=school_obj.id,
+        school_name=school_obj.name
     )
 
     db.add(problem)
@@ -150,10 +170,15 @@ async def create_problem(
         "nombre": problem.name,
         "grado": problem.grade,
         "sitstart": problem.sitstart,
-        "longitud": problem.longitud,
-        "altura": problem.altura,
+        "longitud": problem.length,
+        "altura": problem.height,
         "positions": problem.positions,
-        "block": block_obj.name
+        "block_id": block_obj.id,
+        "block_name": block_obj.name,
+        "sector_id": sector_obj.id,
+        "sector_name": sector_obj.name,
+        "school_id": school_obj.id,
+        "school_name": school_obj.name,
     }
 
 @router.delete("/problem/{problem_id}", status_code=200)
@@ -166,16 +191,6 @@ async def delete_problem(problem_id: str, db: AsyncSession = Depends(get_db)):
 
     await db.delete(problem)
     await db.commit()
-
-    return {
-        "id": str(problem.id),
-        "nombre": problem.name,
-        "grado": problem.grade,
-        "sitstart": problem.sitstart,
-        "longitud": problem.longitud,
-        "altura": problem.altura,
-        "positions": problem.positions,
-    }
 
 @router.put("/problem/{problem_id}", status_code=200)
 async def update_problem(problem_id: str, problem_data: dict, db: AsyncSession = Depends(get_db)):
@@ -192,35 +207,35 @@ async def update_problem(problem_id: str, problem_data: dict, db: AsyncSession =
     }
     """
     result = await db.execute(select(Problem).where(Problem.id == problem_id))
-    problem = result.scalars().first()
+    p = result.scalars().first()
 
-    if not problem:
+    if not p:
         raise HTTPException(status_code=404, detail="Problem not found")
 
     if "nombre" in problem_data:
-        problem.name = problem_data["nombre"]
+        p.name = problem_data["nombre"]
     if "grado" in problem_data:
-        problem.grade = problem_data["grado"]
+        p.grade = problem_data["grado"]
     if "sitstart" in problem_data:
-        problem.sitstart = problem_data["sitstart"]
+        p.sitstart = problem_data["sitstart"]
     if "longitud" in problem_data:
-        problem.longitud = problem_data["longitud"]
+        p.length = problem_data["longitud"]
     if "altura" in problem_data:
-        problem.altura = problem_data["altura"]
+        p.height = problem_data["altura"]
     if "positions" in problem_data:
-        problem.positions = problem_data["positions"]
-        flag_modified(problem, "positions")  # importante si es JSON/JSONB
+        p.positions = problem_data["positions"]
+        flag_modified(p, "positions")
 
-    db.add(problem)
+    db.add(p)
     await db.commit()
-    await db.refresh(problem)
+    await db.refresh(p)
 
     return {
-        "id": str(problem.id),
-        "nombre": problem.name,
-        "grado": problem.grade,
-        "sitstart": problem.sitstart,
-        "longitud": problem.longitud,
-        "altura": problem.altura,
-        "positions": problem.positions,
+        "id": str(p.id),
+        "nombre": p.name,
+        "grado": p.grade,
+        "sitstart": p.sitstart,
+        "longitud": p.length,
+        "altura": p.height,
+        "positions": p.positions,
     }

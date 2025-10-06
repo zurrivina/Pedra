@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Float, Boolean
+from sqlalchemy import Column, String, ForeignKey
 from geoalchemy2 import Geometry
 from app.models.base import Base
 from sqlalchemy.orm import relationship
@@ -13,8 +13,28 @@ class Sector(Base):
     area = Column(Geometry("POLYGON", srid=4326), nullable=True)
 
     school_id = Column(UUID(as_uuid=True), ForeignKey("schools.id"))
-    school = relationship("School", back_populates="sectors")
 
-    blocks = relationship("Block", back_populates="sector", cascade="all, delete-orphan")
+    school_name = Column(String)
 
-
+    school = relationship(
+        "School", 
+        back_populates="sectors", 
+        lazy='selectin', 
+        foreign_keys=[school_id]
+        )
+    
+    blocks = relationship(
+        "Block", 
+        back_populates="sector", 
+        cascade="all, delete-orphan", 
+        lazy='selectin',
+        foreign_keys="[Block.sector_id]"
+        )
+    
+    problems = relationship(
+        "Problem", 
+        back_populates="sector", 
+        cascade="all, delete-orphan", 
+        lazy='selectin',
+        foreign_keys="[Problem.sector_id]"
+        )

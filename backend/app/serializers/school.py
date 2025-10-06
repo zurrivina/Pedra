@@ -6,7 +6,10 @@ class SchoolSerializer(BaseModel):
     id: str
     name: str
     area: Optional[str]
-    sectors: Optional[List[SectorSerializer]] = []
 
+    sectors: Optional[List[SectorSerializer]] = []
+    blocks: Optional[List[SectorSerializer]] = []
+    problems: Optional[List[SectorSerializer]] = []
+    
     class Config:
         orm_mode = True

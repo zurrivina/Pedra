@@ -38,8 +38,11 @@ async def get_blocks(db: AsyncSession = Depends(get_db)):
             data.append({
                 "id": str(b.id),
                 "name": b.name,
-                "block_id": str(b.sector_id),
-                "problems": [{"id": str(problem.id), "name": problem.name, "grade": problem.grade} for problem in b.problems]
+                "sector_id": str(b.sector_id),
+                "sector_name": str(b.sector_name),
+                "school_id": str(b.school_id),
+                "school_name": str(b.school_name),
+                "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in b.problems]
             })
 
         return data
@@ -47,7 +50,7 @@ async def get_blocks(db: AsyncSession = Depends(get_db)):
         logger.error(f"Error obteniendo bloques: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
-@router.get("/{sector_id}/blocks/geojson")
+@router.get("/{sector_id}/blocks")
 async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db)):
     try:
         sector_result = await db.execute(select(Sector).where(Sector.id == sector_id))
@@ -58,8 +61,12 @@ async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db))
             select(
                 Block.id,
                 Block.name,
+                geofunc.ST_AsText(Block.point).label("point"),
                 Block.sector_id,
-                geofunc.ST_AsText(Block.point).label("point")
+                Block.sector_name,
+                Block.school_id,
+                Block.school_name,
+                Block.problems
             ).where(Block.sector_id == sector.id)
         )
         rows = result.all()
@@ -67,7 +74,7 @@ async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db))
         features = []
         for row in rows:
             try:
-                geometry = wkt_to_geojson(row[3])
+                geometry = wkt_to_geojson(row.area)
             except:
                 geometry = None
 
@@ -78,6 +85,10 @@ async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db))
                     "id": str(row.id),
                     "name": row.name,
                     "sector_id": str(row.sector_id),
+                    "sector_name": str(row.sector_name),
+                    "school_id": str(row.school_id),
+                    "school_name": str(row.school_name),
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in row.problems]
                 }
             })
 

@@ -11,9 +11,18 @@ class ProblemSerializer(BaseModel):
     name: str
     grade: str
     sitstart: bool
-    longitud: float
-    altura: float
+    length: float
+    height: float
+
     positions: Optional[List[PositionSerializer]] = []
+
+    block_id:str
+    sector_id: str
+    school_id: str
+
+    block_name: str
+    sector_name: str
+    school_name: str
 
     class Config:
         orm_mode = True

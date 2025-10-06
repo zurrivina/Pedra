@@ -34,7 +34,9 @@ async def list_schools(db: AsyncSession = Depends(get_db)):
                 "id": str(s.id),
                 "name": s.name,
                 "school_id": str(s.school_id),
-                "blocks": [{"id": str(block.id), "name": block.name} for block in s.blocks]
+                "school_name": s.school_name,
+                "blocks": [{"id": str(b.id), "name": b.name} for b in s.blocks],
+                "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in s.problems]
             })
 
         return data
@@ -44,15 +46,18 @@ async def list_schools(db: AsyncSession = Depends(get_db)):
         logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail="Error interno del servidor")
     
-@router.get("/{school_id}/sectors/geojson")
+@router.get("/{school_id}/sectors")
 async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(
             select(
                 Sector.id,
                 Sector.name,
+                geofunc.ST_AsText(Sector.area).label("area"),
                 Sector.school_id,
-                geofunc.ST_AsText(Sector.area).label("area")
+                Sector.school_name,
+                Sector.blocks,
+                Sector.problems
             ).where(Sector.school_id == school_id)
         )
         rows = result.all()
@@ -60,7 +65,7 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
         features = []
         for row in rows:
             try:
-                geometry = wkt_to_geojson(row[3])
+                geometry = wkt_to_geojson(row.area)
             except:
                 geometry = None
 
@@ -71,6 +76,10 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
                     "id": str(row.id),
                     "name": row.name,
                     "school_id": str(row.school_id),
+                    "school_name": str(row.school_name),
+                    "blocks": [{"id": str(b.id), "name": b.name} for b in row.blocks],
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in row.problems]
+            
                 }
             })
 
