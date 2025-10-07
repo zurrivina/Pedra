@@ -61,16 +61,16 @@ function createPointLabelStyle(feature, type = 'School', radius = 6) {
   if (geom.getType() === 'Polygon' || geom.getType() === 'MultiPolygon') {
     pointGeom = geom.getInteriorPoint(); // devuelve un Point dentro del polígono
   } else {
-    pointGeom = geom; // si ya es un Point
+    pointGeom = geom;
   }
 
   return new ol.style.Style({
-    geometry: pointGeom, // usamos el punto central
+    geometry: pointGeom,
     image: new ol.style.Circle({
       radius: radius,
       stroke: new ol.style.Stroke({
         color: stroke ? stroke.getColor() : '#000',
-        width: 1.5
+        width: 1
       }),
       fill: new ol.style.Fill({
         color: fill ? fill.getColor() : '#fff'
@@ -173,7 +173,6 @@ function makeAdaptiveStyle(map, type = 'School', level = 'school') {
       const showPolygon = ratio >= 0.01;
       feature.set(`isPolygon_${level}`, showPolygon);
 
-      // Cargar hijos dinámicamente si se expande
       if (showPolygon && type === 'School') loadSectorsForSchool(feature);
       if (showPolygon && type === 'Sector') loadBlocksForSector(feature);
 
@@ -326,26 +325,39 @@ map.on('singleclick', function(evt) {
       .then(problems => {
   let html = `<h2>${props.name || 'S.N.'}</h2>`;
 
-  if (problems.length >= 0) {
-    problems.sort((a, b) => {
-    const gradoA = (a.grado || '').toLowerCase();
-    const gradoB = (b.grado || '').toLowerCase();
-    if (gradoA < gradoB) return -1;
-    if (gradoA > gradoB) return 1;
-    return 0;
+if (problems.length > 0) {
+  const gradePairs = [];
 
+  problems.forEach(p => {
+    if (p.grade && p.grade.trim() !== '') {
+      gradePairs.push([p.grade.toLowerCase(), p.name || 'S.N.']);
+    }
+    if (p.grade_ss && p.grade_ss.trim() !== '') {
+      gradePairs.push([p.grade_ss.toLowerCase(), `${p.name || 'S.N.'} (ss)`]);
+    }
   });
-    html += '<table style="border-collapse: collapse;">';
-    problems.forEach(p => {
-      html += `
-        <tr>
-          <td style="text-align: left; width: 10px;">${p.grado || 'Pro'}</td>
-          <td style="text-align: left; width: 10px;"></td>
-          <td style="text-align: left;">${p.nombre || 'S.N.'}</td>
-        </tr>
-      `;
-    });
-    html += '</table>';
+
+  gradePairs.sort((a, b) => {
+    const gradeA = a[0];
+    const gradeB = b[0];
+    if (gradeA < gradeB) return -1;
+    if (gradeA > gradeB) return 1;
+    return 0;
+  });
+
+  html += '<table style="border-collapse: collapse;">';
+
+  gradePairs.forEach(([grade, name]) => {
+    html += `
+      <tr>
+        <td style="text-align: left; width: 60px;">${grade}</td>
+        <td style="text-align: left; width: 10px;"></td>
+        <td style="text-align: left;">${name}</td>
+      </tr>
+    `;
+  });
+
+  html += '</table>';
 
     html += `<a href="/${schoolName}/${sectorName}/${blockName}" target="_blank">Modelo 3D</a>`;
   } else {
