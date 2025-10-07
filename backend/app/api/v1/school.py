@@ -53,7 +53,7 @@ async def get_schools_geojson(db: AsyncSession = Depends(get_db)):
                     "name": school.name,
                     "sectors": [{"id": str(s.id), "name": s.name} for s in getattr(school, "sectors", [])],
                     "blocks": [{"id": str(b.id), "name": b.name} for b in getattr(school, "blocks", [])],
-                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in getattr(school, "problems", [])]
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade, "grade_ss": p.grade_ss} for p in getattr(school, "problems", [])]
                 }
             })
 

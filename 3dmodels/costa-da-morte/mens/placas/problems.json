@@ -1,10 +1,10 @@
 [
   {
-    "grado": "6a",
-    "nombre": "Olvidado",
-    "sitstart": false,
-    "longitud": 6.3186632553415345,
-    "altura": 3.808611654564274,
+    "grade": "6a",
+    "name": "Olvidado",
+    "grade_ss": "",
+    "lenght": 6.3186632553415345,
+    "height": 3.808611654564274,
     "positions": [
       {
         "lat": 43.32000645419279,
@@ -264,11 +264,11 @@
     ]
   },
   {
-    "grado": "6a+",
-    "nombre": "Victor Way",
-    "sitstart": false,
-    "longitud": 4.823142572647622,
-    "altura": 3.7162734866880953,
+    "grade": "6a+",
+    "name": "Victor Way",
+    "grade_ss": "",
+    "lenght": 4.823142572647622,
+    "height": 3.7162734866880953,
     "positions": [
       {
         "lat": 43.32001592960186,
@@ -428,11 +428,11 @@
     ]
   },
   {
-    "grado": "6b",
-    "nombre": "Abloado",
-    "sitstart": false,
-    "longitud": 4.955916880419616,
-    "altura": 4.094721177429491,
+    "grade": "6b",
+    "name": "Abloado",
+    "grade_ss": "",
+    "lenght": 4.955916880419616,
+    "height": 4.094721177429491,
     "positions": [
       {
         "lat": 43.320022990878925,
@@ -592,11 +592,11 @@
     ]
   },
   {
-    "grado": "8a",
-    "nombre": "Africa",
-    "sitstart": false,
-    "longitud": 4.160202996121002,
-    "altura": 3.6244288480557003,
+    "grade": "8a",
+    "name": "Africa",
+    "grade_ss": "",
+    "lenght": 4.160202996121002,
+    "height": 3.6244288480557003,
     "positions": [
       {
         "lat": 43.320041139033876,
@@ -701,11 +701,11 @@
     ]
   },
   {
-    "grado": "6b+",
-    "nombre": "Cacahuete",
-    "sitstart": false,
-    "longitud": 4.416396457074627,
-    "altura": 3.780882229887183,
+    "grade": "6b+",
+    "name": "Cacahuete",
+    "grade_ss": "",
+    "lenght": 4.416396457074627,
+    "height": 3.780882229887183,
     "positions": [
       {
         "lat": 43.32004730095139,
@@ -865,11 +865,11 @@
     ]
   },
   {
-    "grado": "5b",
-    "nombre": "Primero",
-    "sitstart": false,
-    "longitud": 3.4855652075002457,
-    "altura": 3.101361829206013,
+    "grade": "5b",
+    "name": "Primero",
+    "grade_ss": "",
+    "lenght": 3.4855652075002457,
+    "height": 3.101361829206013,
     "positions": [
       {
         "lat": 43.32004798359118,
@@ -974,11 +974,11 @@
     ]
   },
   {
-    "grado": "6b+",
-    "nombre": "Primero directo",
-    "sitstart": false,
-    "longitud": 4.148672998858977,
-    "altura": 3.7412132819957407,
+    "grade": "6b+",
+    "name": "Primero directo",
+    "grade_ss": "",
+    "lenght": 4.148672998858977,
+    "height": 3.7412132819957407,
     "positions": [
       {
         "lat": 43.32004815537473,
@@ -1138,11 +1138,11 @@
     ]
   },
   {
-    "grado": "6c+",
-    "nombre": "O couce",
-    "sitstart": false,
-    "longitud": 3.7751993603041964,
-    "altura": 3.2683930499568987,
+    "grade": "5a",
+    "name": "O couce",
+    "grade_ss": "7b",
+    "lenght": 3.7751993603041964,
+    "height": 3.2683930499568987,
     "positions": [
       {
         "lat": 43.32005577345281,
@@ -1402,11 +1402,11 @@
     ]
   },
   {
-    "grado": "6b",
-    "nombre": "Trave abradpitada",
-    "sitstart": false,
-    "longitud": 3.205932655372772,
-    "altura": 1.8233868885424158,
+    "grade": "6b",
+    "name": "Trave abradpitada",
+    "grade_ss": "",
+    "lenght": 3.205932655372772,
+    "height": 1.8233868885424158,
     "positions": [
       {
         "lat": 43.32007502615988,
@@ -1666,11 +1666,11 @@
     ]
   },
   {
-    "grado": "6b",
-    "nombre": "Olvidado",
-    "sitstart": false,
-    "longitud": 5.8949048994256055,
-    "altura": 3.7824885101705803,
+    "grade": "5c",
+    "name": "Olvidado",
+    "grade_ss": "6b",
+    "lenght": 5.8949048994256055,
+    "height": 3.7824885101705803,
     "positions": [
       {
         "lat": 43.32000542339051,
@@ -1880,11 +1880,11 @@
     ]
   },
   {
-    "grado": "4",
-    "nombre": "Escalera",
-    "sitstart": false,
-    "longitud": 5.250829648993985,
-    "altura": 3.609209097090357,
+    "grade": "3",
+    "name": "Escalera",
+    "grade_ss": "4b",
+    "lenght": 5.250829648993985,
+    "height": 3.609209097090357,
     "positions": [
       {
         "lat": 43.320003057615125,
@@ -2089,11 +2089,11 @@
     ]
   },
   {
-    "grado": "7a",
-    "nombre": "Cepillado con brio",
-    "sitstart": false,
-    "longitud": 4.506059391206735,
-    "altura": 3.723205232867599,
+    "grade": "7a",
+    "name": "Cepillado con brio",
+    "grade_ss": "",
+    "lenght": 4.506059391206735,
+    "height": 3.723205232867599,
     "positions": [
       {
         "lat": 43.3200084060344,
@@ -2253,11 +2253,11 @@
     ]
   },
   {
-    "grado": "6c",
-    "nombre": "El cincel y el martillo",
-    "sitstart": false,
-    "longitud": 4.426786625976439,
-    "altura": 3.7609470770754,
+    "grade": "6c",
+    "name": "El cincel y el martillo",
+    "grade_ss": "",
+    "lenght": 4.426786625976439,
+    "height": 3.7609470770754,
     "positions": [
       {
         "lat": 43.320010846641985,
@@ -2367,11 +2367,11 @@
     ]
   },
   {
-    "grado": "5a",
-    "nombre": "Directa",
-    "sitstart": false,
-    "longitud": 2.9740603973939623,
-    "altura": 2.744361329309143,
+    "grade": "5a",
+    "name": "Directa",
+    "grade_ss": "",
+    "lenght": 2.9740603973939623,
+    "height": 2.744361329309143,
     "positions": [
       {
         "lat": 43.32002039843925,
@@ -2426,11 +2426,11 @@
     ]
   },
   {
-    "grado": "4a",
-    "nombre": "S.N.",
-    "sitstart": false,
-    "longitud": 4.731712128249821,
-    "altura": 3.0175149020008405,
+    "grade": "4a",
+    "name": "S.N.",
+    "grade_ss": "",
+    "lenght": 4.731712128249821,
+    "height": 3.0175149020008405,
     "positions": [
       {
         "lat": 43.32001042654204,
@@ -2540,11 +2540,11 @@
     ]
   },
   {
-    "grado": "4a",
-    "nombre": "S.N.",
-    "sitstart": false,
-    "longitud": 6.321290319278783,
-    "altura": 2.774124073476372,
+    "grade": "4a",
+    "name": "S.N.",
+    "grade_ss": "",
+    "lenght": 6.321290319278783,
+    "height": 2.774124073476372,
     "positions": [
       {
         "lat": 43.32002553573517,

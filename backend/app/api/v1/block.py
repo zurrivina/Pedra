@@ -31,21 +31,18 @@ async def get_blocks(db: AsyncSession = Depends(get_db)):
             select(Block).options(selectinload(Block.problems))
         )
         blocks = result.scalars().all()
-
-        data = []
-        for b in blocks:
-
-            data.append({
-                "id": str(b.id),
-                "name": b.name,
-                "sector_id": str(b.sector_id),
-                "sector_name": str(b.sector_name),
-                "school_id": str(b.school_id),
-                "school_name": str(b.school_name),
-                "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in b.problems]
-            })
-
-        return data
+        return [{
+            "id": str(b.id),
+            "name": b.name,
+            "sector_id": str(b.sector_id),
+            "sector_name": str(b.sector_name),
+            "school_id": str(b.school_id),
+            "school_name": str(b.school_name),
+            "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade, "grade_ss": p.grade_ss} for p in b.problems]
+            }
+            for b in blocks
+        ]
+    
     except Exception as e:
         logger.error(f"Error obteniendo bloques: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -54,10 +51,7 @@ async def get_blocks(db: AsyncSession = Depends(get_db)):
 async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db)):
     try:
         result = await db.execute(
-            select(
-                Block
-            ).where(
-                Block.sector_id == sector_id
+            select(Block).where(Block.sector_id == sector_id
             ).options(
             selectinload(Block.school),
             selectinload(Block.sector),
@@ -84,7 +78,7 @@ async def get_blocks_geojson(sector_id: str, db: AsyncSession = Depends(get_db))
                     "sector_name": str(b.sector_name),
                     "school_id": str(b.school_id),
                     "school_name": str(b.school_name),
-                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in b.problems]
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade, "grade_ss": p.grade_ss} for p in b.problems]
                 }
             })
 

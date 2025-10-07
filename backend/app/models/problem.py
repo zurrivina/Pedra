@@ -10,7 +10,7 @@ class Problem(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String, nullable=False)
     grade = Column(String, nullable=True)
-    sitstart = Column(Boolean, nullable=True)
+    grade_ss = Column(String, nullable=True)
     length = Column(Float, nullable=True)
     height = Column(Float, nullable=True)
     positions = Column(JSONB, nullable=True)

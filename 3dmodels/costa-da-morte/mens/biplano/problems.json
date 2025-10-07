@@ -1,10 +1,10 @@
 [
   {
-    "grado": "6a+",
+    "grade": "6a+",
     "nombre": "Omino bianco",
-    "sitstart": false,
-    "longitud": 3.153733278140206,
-    "altura": 2.8179296927705053,
+    "grade_ss": "",
+    "length": 3.153733278140206,
+    "height": 2.8179296927705053,
     "positions": [
       {
         "lat": 43.32059463446559,
@@ -114,11 +114,11 @@
     ]
   },
   {
-    "grado": "6c",
+    "grade": "6c",
     "nombre": "Rotacion solar",
-    "sitstart": false,
-    "longitud": 3.4529006831467903,
-    "altura": 3.120231045217025,
+    "grade_ss": "",
+    "length": 3.4529006831467903,
+    "height": 3.120231045217025,
     "positions": [
       {
         "lat": 43.32060048960376,
@@ -328,11 +328,11 @@
     ]
   },
   {
-    "grado": "7b",
+    "grade": "7b",
     "nombre": "Biplano",
-    "sitstart": false,
-    "longitud": 4.18581267588911,
-    "altura": 3.7258911826688177,
+    "grade_ss": "",
+    "length": 4.18581267588911,
+    "height": 3.7258911826688177,
     "positions": [
       {
         "lat": 43.32058013472922,
@@ -542,11 +542,11 @@
     ]
   },
   {
-    "grado": "5c",
+    "grade": "5c",
     "nombre": "S.N.",
-    "sitstart": false,
-    "longitud": 3.5622498648232828,
-    "altura": 2.917660334164225,
+    "grade_ss": "",
+    "length": 3.5622498648232828,
+    "height": 2.917660334164225,
     "positions": [
       {
         "lat": 43.32056535258643,

@@ -239,7 +239,7 @@ async def sync_problems_from_files(db: AsyncSession):
 
             bloque_nuevos = []
             for item in problems_data:
-                name = item.get("nombre")
+                name = item.get("name")
                 if not name:
                     continue
 
@@ -258,10 +258,10 @@ async def sync_problems_from_files(db: AsyncSession):
                     block_name=block.name,
                     sector_name=block.sector_name,
                     school_name=block.school_name,
-                    grade=item.get("grado"),
-                    sitstart=item.get("sitstart"),
-                    length=item.get("longitud"),
-                    height=item.get("altura"),
+                    grade=item.get("grade"),
+                    grade_ss=item.get("grade_ss"),
+                    length=item.get("length"),
+                    height=item.get("height"),
                     positions=item.get("positions")
                 )
                 db.add(problem)

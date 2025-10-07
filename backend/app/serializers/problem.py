@@ -10,7 +10,7 @@ class ProblemSerializer(BaseModel):
     id: str
     name: str
     grade: str
-    sitstart: bool
+    grade_ss: str
     length: float
     height: float
 

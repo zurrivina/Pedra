@@ -36,7 +36,7 @@ async def list_schools(db: AsyncSession = Depends(get_db)):
                 "school_id": str(s.school_id),
                 "school_name": s.school_name,
                 "blocks": [{"id": str(b.id), "name": b.name} for b in s.blocks],
-                "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in s.problems]
+                "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade, "grade_ss": p.grade_ss} for p in s.problems]
             })
 
         return data
@@ -78,7 +78,7 @@ async def get_sectors_geojson(school_id: str, db: AsyncSession = Depends(get_db)
                     "school_id": str(s.school_id),
                     "school_name": str(s.school_name),
                     "blocks": [{"id": str(b.id), "name": b.name} for b in s.blocks],
-                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade} for p in s.problems]
+                    "problems": [{"id": str(p.id), "name": p.name, "grade": p.grade, "grade_ss": p.grade_ss} for p in s.problems]
                 }
             })
 

@@ -147,7 +147,7 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
   if (allPositions.length > 0) {
     const boundingSphere = Cesium.BoundingSphere.fromPoints(allPositions);
     viewer.camera.flyToBoundingSphere(boundingSphere, {
-      duration: 2.5,
+      duration: 0.5,
       offset: new Cesium.HeadingPitchRange(
         Cesium.Math.toRadians(0),
         Cesium.Math.toRadians(-35),
@@ -198,7 +198,10 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
   function highlightEntity(e) {
-    const lineColor = getColorByGrade(e.customAttributes?.grado);
+    const grades = [e.customAttributes?.grade, e.customAttributes?.grade_ss]
+                   .filter(g => g && g.trim() !== "")
+    const minGrade =  grades.length ? grades.sort().at(-1) : ""
+    const lineColor = getColorByGrade(minGrade);
     e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.6));
 
     const positions = e.polyline.positions.getValue(Cesium.JulianDate.now());
@@ -215,22 +218,32 @@ const centerBtn = createButton('Centrar', 'center-btn', () => {
   }
 
   function resetEntity(e) {
-    const lineColor = getColorByGrade(e.customAttributes?.grado);
-    const lineWidth = getLineWidthByGrade(e.customAttributes?.grado);
+    const grades = [e.customAttributes?.grade, e.customAttributes?.grade_ss]
+                   .filter(g => g && g.trim() !== "")
+    const minGrade =  grades.length ? grades.sort().at(-1) : ""
+    const lineColor = getColorByGrade(minGrade);
+    const lineWidth = getLineWidthByGrade(minGrade);
     e.polyline.material = new Cesium.ColorMaterialProperty(lineColor.withAlpha(0.4));
     e.polyline.width = lineWidth;
   }
 
   function showInfo(attrs) {
     infoPanel.style.display = 'block';
-    infoPanel.innerHTML = `
-      <b>Nombre:</b> ${attrs.nombre ?? ''}<br>
-      <b>Grado:</b> ${attrs.grado ?? ''}<br>
-      <b>SitStart:</b> ${attrs.sitstart ?? ''}<br>
-      <b>Longitud (m):</b> ${attrs.longitud?.toFixed(2) ?? ''}<br>
-      <b>Altura (m):</b> ${attrs.altura?.toFixed(2) ?? ''}
+
+    let html = `<b>Nombre:</b> ${attrs.name ?? ''}<br>`;
+    if (attrs.grade && attrs.grade.trim() !== '') {
+      html += `<b>Grado:</b> ${attrs.grade}<br>`;
+    }
+    if (attrs.grade_ss && attrs.grade_ss.trim() !== '') {
+      html += `<b>Grado(ss):</b> ${attrs.grade_ss}<br>`;
+    }
+    html += `
+      <b>Longitud (m):</b> ${attrs.length?.toFixed?.(2) ?? ''}<br>
+      <b>Altura (m):</b> ${attrs.height?.toFixed?.(2) ?? ''}
     `;
-  }
+
+  infoPanel.innerHTML = html;
+}
 
   function pointToSegmentDistance(mouse, a, b) {
     const dx = b.x - a.x, dy = b.y - a.y;

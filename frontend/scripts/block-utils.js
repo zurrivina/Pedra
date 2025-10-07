@@ -46,9 +46,9 @@ export function createViewer(containerId) {
   });
 
   viewer.scene.globe.depthTestAgainstTerrain = false;
-  viewer.scene.skyAtmosphere.show = false;
+  viewer.scene.skyAtmosphere.show = true;
   viewer.scene.fog.enabled = false;
-  viewer.scene.globe.enableLighting = false;
+  viewer.scene.globe.enableLighting = true;
   viewer.shadows = false;
 
   if (!viewer.scene.pickPositionSupported) {
@@ -81,18 +81,16 @@ export async function loadTileset(viewer, school, sector, block) {
     return tileset;
   } catch (error) {
     console.warn(`No se pudo cargar el tileset 3D: ${url}`, error);
-    return null; // Retorna null si falla
+    return null;
   }
 }
 
 
 /**
- * Determina el color según el grado de dificultad (versión mejorada)
+ * Determina el color según el grade de dificultad (versión mejorada)
  */
-export function getColorByGrade(grado) {
-  if (!grado) return Cesium.Color.WHITE;
-  
-  const grade = grado.toString().toLowerCase().trim();
+export function getColorByGrade(grade) {
+  if (!grade) return Cesium.Color.WHITE;
   
   // 2-4 Azul (#1E88E5 - Azul moderno)
   if (grade.startsWith('2') || grade.startsWith('3') || grade.startsWith('4')) {
@@ -146,25 +144,28 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
 
     linesData.forEach((line, lineIndex) => {
       if (!line.positions || !line.positions.length) {
-        console.warn(`Línea sin posiciones: ${line.nombre ?? 'Sin nombre'}`);
-        return; // Saltar líneas vacías
+        console.warn(`Línea sin posiciones: ${line.name ?? 'Sin nombre'}`);
+        return;
       }
 
       const positions = line.positions
         .map(p => Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.height))
-        .filter(p => !!p); // Filtrar posiciones inválidas
+        .filter(p => !!p);
 
       if (!positions.length) {
-        console.warn(`Línea ${line.nombre ?? 'Sin nombre'} tiene posiciones inválidas`);
+        console.warn(`Línea ${line.name ?? 'Sin nombre'} tiene posiciones inválidas`);
         return;
       }
 
       allPositions.push(...positions);
       allLinePositions.push(positions);
 
-      // Color y ancho según grado
-      const lineColor = getColorByGrade(line.grado);
-      const lineWidth = getLineWidthByGrade(line.grado);
+      // Color y ancho según grade
+      const grades = [line.grade, line.grade_ss]
+                    .filter(g => g && g.trim() !== "")
+      const minGrade =  grades.length ? grades.sort().at(-1) : ""
+      const lineColor = getColorByGrade(minGrade);
+      const lineWidth = getLineWidthByGrade(minGrade);
 
       // Crear entidad solo si positions es válido
       try {
@@ -185,15 +186,16 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
         });
         lineEntities.push(entity);
       } catch (e) {
-        console.error(`Error creando entidad para línea ${line.nombre ?? 'Sin nombre'}:`, e);
+        console.error(`Error creando entidad para línea ${line.name ?? 'Sin nombre'}:`, e);
       }
 
       // Calcular posición óptima para label solo si hay positions
       const labelPos = calculateLabelPosition(positions, allLinePositions, lineIndex);
       labelData.push({
         position: labelPos,
-        nombre: line.nombre,
-        grado: line.grado,
+        name: line.name,
+        grade: line.grade,
+        grade_ss: line.grade_ss,
         color: lineColor,
         lineLength: calculateLineLength(positions),
         linePositions: positions
@@ -209,14 +211,12 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
 
 
 /**
- * Calcula el ancho de línea según el grado
+ * Calcula el ancho de línea según el grade
  */
-export function getLineWidthByGrade(grado) {
-  if (!grado) return 4;
+export function getLineWidthByGrade(grade) {
+  if (!grade) return 4;
   
-  const grade = grado.toString().toLowerCase().trim();
-  
-  // Grados más difíciles = líneas más gruesas
+  // grades más difíciles = líneas más gruesas
   if (grade.startsWith('2') || grade.startsWith('3') || grade.startsWith('4')) return 3;
   if (grade.startsWith('5') || grade === '6a') return 3.5;
   if (grade.includes('6a+') || grade.includes('6b')) return 4;
@@ -246,12 +246,22 @@ export function addLabels(viewer, labelData) {
   const createdLabels = [];
 
   labelData.forEach(data => {
-    const labelColor = data.color || getColorByGrade(data.grado);
+    const grades = [data.grade, data.grade_ss]
+                   .filter(g => g && g.trim() !== "")
+    const minGrade =  grades.length ? grades.sort().at(-1) : ""
+    const labelColor = data.color || getColorByGrade(minGrade);
+
+    const gradeText = (data.grade && data.grade.trim() !== '')
+      ? `${data.grade}`
+      : '';
+    const ssGradeText = (data.grade_ss && data.grade_ss.trim() !== '')
+      ? `${data.grade_ss} ss`
+      : '';
 
     const entity = viewer.entities.add({
       position: data.position,
       label: {
-        text: `${data.grado ?? ''}`,
+        text: `${gradeText} \n ${ssGradeText}`,
         font: '600 25px "Montserrat", "Helvetica Neue", Arial, sans-serif',
         fillColor: labelColor.withAlpha(0.70),
         outlineColor: Cesium.Color.BLACK,
@@ -285,10 +295,9 @@ export function addLabels(viewer, labelData) {
  * Calcula la posición óptima para colocar el label de una línea
  * Simple: punto medio de la línea, puede mejorarse más tarde con heurísticas.
  */
-export function calculateLabelPosition(positions, allLinePositions, lineIndex) {
+export function calculateLabelPosition(positions) {
   if (!positions || !positions.length) return null;
 
-  // Tomamos el punto medio de la línea
   const midIndex = Math.floor(positions.length / 2);
   return positions[midIndex];
 }
@@ -306,7 +315,6 @@ export function enableLabelSeparation(viewer) {
   const minPixelDistance = 20; // distancia mínima en píxeles para separar
 
   viewer.scene.preRender.addEventListener(() => {
-    const camera = viewer.scene.camera;
 
     for (let i = 0; i < labels.length; i++) {
       const labelA = labels[i];

@@ -26,8 +26,8 @@ const blocksSource = new ol.source.Vector();
 
 // --------- ESTILOS ---------
 const schoolNormalStyle = new ol.style.Style({
-  stroke: new ol.style.Stroke({ color: 'rgba(1,101,165,0.8)' }),
-  fill: new ol.style.Fill({ color: 'rgba(1,101,165,0.3)' })
+  stroke: new ol.style.Stroke({ color: 'rgba(35, 144, 245, 0.8)' }),
+  fill: new ol.style.Fill({ color: 'rgba(35, 213, 245, 0.3)' })
 });
 
 const sectorNormalStyle = new ol.style.Style({
