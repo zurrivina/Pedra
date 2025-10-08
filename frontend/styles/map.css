@@ -32,7 +32,7 @@ html, body {
   backdrop-filter: blur(8px);
   padding: 14px 16px;
   z-index: 1000;
-  font-size: 16px;
+  font-size: 12px;
   border-left: 4px solid #2c5530;
 }
 
@@ -43,11 +43,11 @@ html, body {
   max-width: 320px;
   max-height: 80vh;
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.95); /* fondo para que se vea */
+  background: rgba(255, 255, 255, 0.95);
   padding: 10px 14px;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-  z-index: 1002; /* mayor que #map */
+  z-index: 1002;
 }
 
 #basemap-control {
@@ -81,16 +81,17 @@ html, body {
 
 /* ===== INFO PANEL ===== */
 #info-panel {
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1;
   color: #2c5530;
+  padding: 10px;
+  margin: 2px;
 }
 
 #info-panel b {
   color: #6b8e23;
 }
 
-/* Animación coherente */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
