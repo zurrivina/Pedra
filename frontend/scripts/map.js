@@ -3,7 +3,7 @@ const BACKEND_URL = window.BACKEND_URL;
 // --------- CAPAS BASE ---------
 const osm = new ol.layer.Tile({
   source: new ol.source.OSM(),
-  visible: false,
+  visible: true,
   title: "Mapa OSM"
 });
 
@@ -13,7 +13,7 @@ const pnoaOrto = new ol.layer.Tile({
     url: "https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
     maxZoom: 19
   }),
-  visible: true,
+  visible: false,
   title: "PNOA Ortofoto"
 });
 
@@ -293,6 +293,21 @@ function zoomToFeature(feature) {
   view.animate({ center: center, zoom: targetZoom, duration: 800 });
 }
 
+function centerMapOnFeaturePoint(feature) {
+  const view = map.getView();
+  const geom = feature.getGeometry();
+  if (!geom || geom.getType() !== 'Point') return;
+
+  const coords = geom.getCoordinates();
+  const currentZoom = view.getZoom() || 11; // Mantiene el zoom actual
+
+  view.animate({
+    center: coords,
+    zoom: currentZoom,
+    duration: 800
+  });
+}
+
 
 
 // ---------- CARGAR ESCUELAS ----------
@@ -324,40 +339,56 @@ map.on('singleclick', function(evt) {
 
 
 // ---------- PANEL ----------
-function showInfo(html) {
-  document.getElementById("info-panel").innerHTML = html;
+function showInfo(bodyHtml, title = '', showBack = false, backCallback = null) {
+  const panel = document.getElementById("info-panel");
+
+  // Botón volver con SVG Tabler
+  const backBtnHtml = showBack ? `<button id="panel-btn-back" class="panel-btn">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+        <path d="M9 14l-4 -4l4 -4" />
+        <path d="M5 10h11a4 4 0 1 1 0 8h-1" />
+      </svg>
+    </button>` : '';
+
+  const html = `
+    <div class="panel-header" style="display:flex; align-items:center; gap:8px;">
+      ${backBtnHtml}
+    </div>
+    <div class="panel-body">
+      ${bodyHtml}
+    </div>
+  `;
+
+  panel.innerHTML = html;
+
+  if (showBack && backCallback) {
+    const backBtn = document.getElementById('panel-btn-back');
+    if (backBtn) backBtn.addEventListener('click', backCallback);
+  }
 }
+
 
 function schoolsPanel() {
   const schools = schoolsSource.getFeatures();
-  let html = '<h2>Escuelas</h2>';
+  let bodyHtml = '';
 
   if (schools.length > 0) {
-    html += '<ul style="list-style:none; padding:0;">';
-
+    bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
     schools.forEach((s, index) => {
-      const name = s.get('name') || 'S.N.';
-      html += `
-        <li style="margin-bottom:5px;">
-          <button 
-            id="panel-btn-${index}" 
-            style="width:100%; padding:5px; cursor:pointer; border:1px solid #ccc; border-radius:5px; background-color:#f5f5f5;"
-          >
-            ${name}
-          </button>
-        </li>
-      `;
+      bodyHtml += `<li>
+        <button class="panel-btn" data-index="${index}">${s.get('name') || 'S.N.'}</button>
+      </li>`;
     });
-
-    html += '</ul>';
+    bodyHtml += '</ul>';
   } else {
-    html += '<p>No hay escuelas disponibles.</p>';
+    bodyHtml = '<p>No hay escuelas disponibles.</p>';
   }
 
-  showInfo(html);
+  showInfo(bodyHtml, 'Escuelas');
 
   schools.forEach((s, index) => {
-    const btn = document.getElementById(`panel-btn-${index}`);
+    const btn = document.querySelector(`.panel-btn[data-index='${index}']`);
     btn.addEventListener('click', () => {
       zoomToFeature(s);
       sectorsPanel(s);
@@ -365,161 +396,98 @@ function schoolsPanel() {
   });
 }
 
-function sectorsPanel(feature){
-    const props = feature.getProperties();
-    const schoolId = feature.get('id');
-    zoomToFeature(feature);
+function sectorsPanel(schoolFeature) {
+  const props = schoolFeature.getProperties();
+  const schoolId = schoolFeature.get('id');
+  zoomToFeature(schoolFeature);
 
-    fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors`)
-      .then(res => {
-        if (!res.ok) throw new Error(`No se pudo cargar sectores de school ${schoolId}`);
-        return res.json();
-      })
-      .then(geojson => {
-        const sectors = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+  fetch(`${BACKEND_URL}/api/v1/${schoolId}/sectors`)
+    .then(res => res.ok ? res.json() : Promise.reject('Error cargando sectores'))
+    .then(geojson => {
+      const sectors = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
+      sectors.forEach(s => s.set('parentSchool', schoolId));
+      sectorsSource.clear();
+      sectorsSource.addFeatures(sectors);
 
-        sectors.forEach(s => s.set('parentSchool', schoolId));
-        sectorsSource.addFeatures(sectors);
-
-        let html = `
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-          <button 
-            id="header-btn-back" 
-            style="background:#eee; border:1px solid #ccc; border-radius:5px; padding:4px 8px; cursor:pointer;"
-          >
-            Volver
-          </button>
-          <h2 style="margin:0;">${props.name || 'S.N.'}</h2>
-        </div>
-      `;
-
-        if (sectors.length > 0) {
-          html += '<ul style="list-style:none; padding:0;">';
-
-          sectors.forEach((s, index) => {
-            const name = s.get('name') || 'S.N.';
-            html += `
-              <li style="margin-bottom:5px;">
-                <button 
-                  id="panel-btn-${index}" 
-                  style="width:100%; padding:5px; cursor:pointer; border:1px solid #ccc; border-radius:5px; background-color:#f5f5f5;"
-                >
-                  ${name}
-                </button>
-              </li>
-            `;
-          });
-
-          html += '</ul>';
-        } else {
-          html += '<p>No hay sectores disponibles.</p>';
-        }
-
-        showInfo(html);
-
-        const backBtn = document.getElementById('header-btn-back');
-        if (backBtn) backBtn.addEventListener('click', () => {
-          schoolsPanel();
-          zoomGeneral();
-        }
-      );
-
+      let bodyHtml = '';
+      if (sectors.length > 0) {
+        bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
         sectors.forEach((s, index) => {
-          const btn = document.getElementById(`panel-btn-${index}`);
-          btn.addEventListener('click', () => {
-            zoomToFeature(s);
-            blocksPanel(s);
-          });
+          bodyHtml += `<li>
+            <button class="panel-btn" data-index="${index}">${s.get('name') || 'S.N.'}</button>
+          </li>`;
         });
-      })};
+        bodyHtml += '</ul>';
+      } else {
+        bodyHtml = '<p>No hay sectores disponibles.</p>';
+      }
 
-function blocksPanel(feature){
-  const props = feature.getProperties();
-  const sectorId = feature.get('id');
-  const schoolId = feature.get('school_id')
-  zoomToFeature(feature);
+      showInfo(bodyHtml, props.name, true, () => {
+        schoolsPanel();
+        zoomGeneral();
+      });
+
+      sectors.forEach((s, index) => {
+        const btn = document.querySelector(`.panel-btn[data-index='${index}']`);
+        btn.addEventListener('click', () => blocksPanel(s));
+      });
+    });
+}
+
+function blocksPanel(sectorFeature) {
+  const props = sectorFeature.getProperties();
+  const sectorId = sectorFeature.get('id');
+  const schoolId = sectorFeature.get('school_id');
+  zoomToFeature(sectorFeature);
 
   fetch(`${BACKEND_URL}/api/v1/${sectorId}/blocks`)
-    .then(res => {
-      if (!res.ok) throw new Error(`No se pudo cargar blocks de sector ${sectorId}`);
-      return res.json();
-    })
+    .then(res => res.ok ? res.json() : Promise.reject('Error cargando bloques'))
     .then(geojson => {
       const blocks = new ol.format.GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' });
-      
       blocks.forEach(b => b.set('parentSector', sectorId));
+      blocksSource.clear();
       blocksSource.addFeatures(blocks);
 
-        let html = `
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-          <button 
-            id="header-btn-back" 
-            style="background:#eee; border:1px solid #ccc; border-radius:5px; padding:4px 8px; cursor:pointer;"
-          >
-            Volver
-          </button>
-          <h2 style="margin:0;">${props.name || 'S.N.'}</h2>
-        </div>
-      `;
-
-        if (blocks.length > 0) {
-          html += '<ul style="list-style:none; padding:0;">';
-
-          blocks.forEach((b, index) => {
-            const name = b.get('name') || 'S.N.';
-            html += `
-              <li style="margin-bottom:5px;">
-                <button 
-                  id="panel-btn-${index}" 
-                  style="width:100%; padding:5px; cursor:pointer; border:1px solid #ccc; border-radius:5px; background-color:#f5f5f5;"
-                >
-                  ${name}
-                </button>
-              </li>
-            `;
-          });
-
-          html += '</ul>';
-        } else {
-          html += '<p>No hay bloques disponibles.</p>';
-        }
-
-        showInfo(html);
-
-        const backBtn = document.getElementById('header-btn-back');
-        if (backBtn) {
-          backBtn.addEventListener('click', () => {
-            const parentSchool = schoolsSource.getFeatures().find(s => s.get('id') === schoolId);
-            if (parentSchool) {
-              zoomToFeature(parentSchool);
-              sectorsPanel(parentSchool);
-            } else {
-              zoomToAllSchools();
-              schoolsPanel();
-            }
-          });
-        }
-
+      let bodyHtml = '';
+      if (blocks.length > 0) {
+        bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
         blocks.forEach((b, index) => {
-          const btn = document.getElementById(`panel-btn-${index}`);
-          btn.addEventListener('click', () => {
-            problemsPanel(b);
-          });
+          bodyHtml += `<li>
+            <button class="panel-btn" data-index="${index}">${b.get('name') || 'S.N.'}</button>
+          </li>`;
         });
-      })};
+        bodyHtml += '</ul>';
+      } else {
+        bodyHtml = '<p>No hay bloques disponibles.</p>';
+      }
+
+      showInfo(bodyHtml, props.name, true, () => {
+        const parentSchool = schoolsSource.getFeatures().find(s => s.get('id') === schoolId);
+        if (parentSchool) {
+          zoomToFeature(parentSchool);
+          sectorsPanel(parentSchool);
+        } else {
+          zoomToAllSchools();
+          schoolsPanel();
+        }
+      });
+
+      blocks.forEach((b, index) => {
+        const btn = document.querySelector(`.panel-btn[data-index='${index}']`);
+        btn.addEventListener('click', () => problemsPanel(b));
+      });
+    });
+}
 
 
 function problemsPanel(feature) {
   const props = feature.getProperties();
-
-  const blockId  = feature.get('id');
+  const blockId   = feature.get('id');
   const blockName = feature.get('name');
-
-  const sectorId = feature.get('parentSector');
-  const sectorName = sectorsSource.getFeatures().find(s => s.get('id') === sectorId).get('name');
-
-  const schoolId = sectorsSource.getFeatures().find(s => s.get('id') === sectorId).get('parentSchool');
-  const schoolName = schoolsSource.getFeatures().find(s => s.get('id') === schoolId).get('name');
+  const sectorId  = feature.get('sector_id');
+  const sectorName = feature.get('sector_name');
+  const schoolName = feature.get('school_name');
+  centerMapOnFeaturePoint(feature);
 
   fetch(`${BACKEND_URL}/api/v1/${schoolName}/${sectorName}/${blockName}/problems`)
     .then(res => {
@@ -527,62 +495,79 @@ function problemsPanel(feature) {
       return res.json();
     })
     .then(problems => {
+      let bodyHtml = `
+        <button class="panel-btn" style="text-align:center; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 0; margin-bottom:10px;" 
+                onclick="window.open('/${schoolName}/${sectorName}/${blockName}', '_blank')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-badge-3d">
+            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+            <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+            <path d="M7 9h1.5a1.5 1.5 0 0 1 0 3h-.5h.5a1.5 1.5 0 0 1 0 3h-1.5" />
+            <path d="M14 9v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2z" />
+          </svg>
+        </button>
+      `;
 
-    let html = `<h2>${props.name || 'S.N.'}</h2>`;
-    html += `<a href="/${schoolName}/${sectorName}/${blockName}" target="_blank">Modelo 3D</a>`;
+      if (problems.length > 0) {
+        const gradePairs = [];
 
-    if (problems.length > 0) {
-      const gradePairs = [];
+        problems.forEach(p => {
+          if (p.grade && p.grade.trim() !== '') {
+            gradePairs.push([p.grade.toLowerCase(), p.name || 'S.N.']);
+          }
+          if (p.grade_ss && p.grade_ss.trim() !== '') {
+            gradePairs.push([p.grade_ss.toLowerCase(), `${p.name || 'S.N.'} (ss)`]);
+          }
+        });
 
-      problems.forEach(p => {
-        if (p.grade && p.grade.trim() !== '') {
-          gradePairs.push([p.grade.toLowerCase(), p.name || 'S.N.']);
+        gradePairs.sort((a,b) => a[0].localeCompare(b[0]));
+
+        bodyHtml += '<table style="border-collapse: collapse; width:100%;">';
+        gradePairs.forEach(([grade, name]) => {
+          bodyHtml += `
+            <tr>
+              <td style="text-align:left; width:60px;">${grade}</td>
+              <td style="width:10px;"></td>
+              <td style="text-align:left;">${name}</td>
+            </tr>
+          `;
+        });
+        bodyHtml += '</table>';
+      } else {
+        bodyHtml += '<p>No hay problemas reportados.</p>';
+      }
+
+      showInfo(bodyHtml, props.name, true, () => {
+        const parentSector = sectorsSource.getFeatures().find(s => s.get('id') === sectorId);
+        if (parentSector) {
+          zoomToFeature(parentSector);
+          blocksPanel(parentSector);
+        } else {
+          zoomToAllSchools();
+          schoolsPanel();
         }
-        if (p.grade_ss && p.grade_ss.trim() !== '') {
-          gradePairs.push([p.grade_ss.toLowerCase(), `${p.name || 'S.N.'} (ss)`]);
-        }
       });
-
-      gradePairs.sort((a, b) => {
-        const gradeA = a[0];
-        const gradeB = b[0];
-        if (gradeA < gradeB) return -1;
-        if (gradeA > gradeB) return 1;
-        return 0;
-      });
-
-      html += '<table style="border-collapse: collapse;">';
-      gradePairs.forEach(([grade, name]) => {
-        html += `
-          <tr>
-            <td style="text-align: left; width: 60px;">${grade}</td>
-            <td style="text-align: left; width: 10px;"></td>
-            <td style="text-align: left;">${name}</td>
-          </tr>
-        `;
-      });
-      html += '</table>';
-
-    } else {
-    html += '<p>No hay problemas reportados.</p>';
-    }
-
-    showInfo(html);
     })
     .catch(err => {
       console.error(err);
-      showInfo(`<h2>${props.name || 'S.N.'}</h2><p>Error cargando problemas.</p>`);
+      showInfo(`<p>Error cargando problemas.</p>`, props.name);
     });
 }
 
-// ---------- SINCRONIZAR SELECT CON CAPA VISIBLE ----------
-const basemapSelect = document.getElementById("basemap-select");
-baseGroup.getLayers().forEach(layer => {
-  if (layer.getVisible()) basemapSelect.value = layer.get("title");
-});
-basemapSelect.addEventListener("change", function() {
-  const selected = this.value;
-  baseGroup.getLayers().forEach(layer => {
-    layer.setVisible(layer.get("title") === selected);
-  });
-});
+
+// ---------- CONTROL DE FLECHAS PARA BASEMAP ----------
+const baseLayers = baseGroup.getLayers().getArray();
+let currentIndex = baseLayers.findIndex(l => l.getVisible());
+
+function updateBasemap(direction) {
+  baseLayers[currentIndex].setVisible(false);
+
+  if (direction === "next") {
+    currentIndex = (currentIndex + 1) % baseLayers.length;
+  } else if (direction === "prev") {
+    currentIndex = (currentIndex - 1 + baseLayers.length) % baseLayers.length;
+  }
+
+  baseLayers[currentIndex].setVisible(true);
+}
+
+document.getElementById("next-basemap").addEventListener("click", () => updateBasemap("next"));
