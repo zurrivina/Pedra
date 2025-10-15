@@ -374,7 +374,7 @@ function schoolsPanel() {
   let bodyHtml = '';
 
   if (schools.length > 0) {
-    bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
+    bodyHtml += '<ul class="child-list">';
     schools.forEach((s, index) => {
       bodyHtml += `<li>
         <button class="panel-btn" data-index="${index}">${s.get('name') || 'S.N.'}</button>
@@ -411,7 +411,7 @@ function sectorsPanel(schoolFeature) {
 
       let bodyHtml = '';
       if (sectors.length > 0) {
-        bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
+        bodyHtml += '<ul class="child-list">';
         sectors.forEach((s, index) => {
           bodyHtml += `<li>
             <button class="panel-btn" data-index="${index}">${s.get('name') || 'S.N.'}</button>
@@ -450,7 +450,7 @@ function blocksPanel(sectorFeature) {
 
       let bodyHtml = '';
       if (blocks.length > 0) {
-        bodyHtml += '<ul style="list-style:none; padding:0; margin:0;">';
+        bodyHtml += '<ul class="child-list">';
         blocks.forEach((b, index) => {
           bodyHtml += `<li>
             <button class="panel-btn" data-index="${index}">${b.get('name') || 'S.N.'}</button>
@@ -495,18 +495,28 @@ function problemsPanel(feature) {
       return res.json();
     })
     .then(problems => {
-      let bodyHtml = `
-        <button class="panel-btn" style="text-align:center; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 0; margin-bottom:10px;" 
-                onclick="window.open('/${schoolName}/${sectorName}/${blockName}', '_blank')">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-badge-3d">
-            <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-            <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
-            <path d="M7 9h1.5a1.5 1.5 0 0 1 0 3h-.5h.5a1.5 1.5 0 0 1 0 3h-1.5" />
-            <path d="M14 9v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2z" />
-          </svg>
-        </button>
-      `;
+    let bodyHtml = `
+      <a href="/${schoolName}/${sectorName}/${blockName}" 
+        class="panel-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" 
+            width="24" height="24" viewBox="0 0 24 24" 
+            fill="none" stroke="currentColor" 
+            stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" 
+            class="icon icon-tabler icons-tabler-outline icon-tabler-badge-3d">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+          <path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+          <path d="M7 9h1.5a1.5 1.5 0 0 1 0 3h-.5h.5a1.5 1.5 0 0 1 0 3h-1.5" />
+          <path d="M14 9v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2z" />
+        </svg>
+      </a>
+    `;
 
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = bodyHtml;
+    const btn = tempDiv.querySelector('a');
+    btn.addEventListener('mouseenter', () => btn.style.backgroundColor = '#2563eb');
+    btn.addEventListener('mouseleave', () => btn.style.backgroundColor = '#1d4ed8');
+    bodyHtml = tempDiv.innerHTML;
       if (problems.length > 0) {
         const gradePairs = [];
 
@@ -554,7 +564,7 @@ function problemsPanel(feature) {
 }
 
 
-// ---------- CONTROL DE FLECHAS PARA BASEMAP ----------
+// ----------  BASEMAP ----------
 const baseLayers = baseGroup.getLayers().getArray();
 let currentIndex = baseLayers.findIndex(l => l.getVisible());
 
