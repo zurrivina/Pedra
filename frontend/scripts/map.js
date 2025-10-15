@@ -339,7 +339,7 @@ map.on('singleclick', function(evt) {
 
 
 // ---------- PANEL ----------
-function showInfo(bodyHtml, title = '', showBack = false, backCallback = null) {
+function showInfo(bodyHtml, showBack = true, backCallback = null) {
   const panel = document.getElementById("info-panel");
 
   // Botón volver con SVG Tabler
@@ -422,7 +422,7 @@ function sectorsPanel(schoolFeature) {
         bodyHtml = '<p>No hay sectores disponibles.</p>';
       }
 
-      showInfo(bodyHtml, props.name, true, () => {
+      showInfo(bodyHtml, props.name, () => {
         schoolsPanel();
         zoomGeneral();
       });
@@ -461,7 +461,7 @@ function blocksPanel(sectorFeature) {
         bodyHtml = '<p>No hay bloques disponibles.</p>';
       }
 
-      showInfo(bodyHtml, props.name, true, () => {
+      showInfo(bodyHtml, props.name, () => {
         const parentSchool = schoolsSource.getFeatures().find(s => s.get('id') === schoolId);
         if (parentSchool) {
           zoomToFeature(parentSchool);
@@ -546,7 +546,7 @@ function problemsPanel(feature) {
         bodyHtml += '<p>No hay problemas reportados.</p>';
       }
 
-      showInfo(bodyHtml, props.name, true, () => {
+      showInfo(bodyHtml, props.name, () => {
         const parentSector = sectorsSource.getFeatures().find(s => s.get('id') === sectorId);
         if (parentSector) {
           zoomToFeature(parentSector);
@@ -564,7 +564,7 @@ function problemsPanel(feature) {
 }
 
 
-// ----------  BASEMAP ----------
+// ---------- CONTROL DE FLECHAS PARA BASEMAP ----------
 const baseLayers = baseGroup.getLayers().getArray();
 let currentIndex = baseLayers.findIndex(l => l.getVisible());
 

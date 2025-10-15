@@ -79,7 +79,6 @@ html, body {
   box-shadow: 0 2px 6px rgba(0,0,0,0.1);
   transition: all 0.3s ease;
   font-family: 'Montserrat', sans-serif;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   text-align: left;
   position: relative;
@@ -87,6 +86,7 @@ html, body {
   max-width: 170px;
   margin-left: 0;
   border-left: 4px solid #2c5530;
+  text-transform: uppercase;
 }
 
 #toolbar #modeIndicator {
