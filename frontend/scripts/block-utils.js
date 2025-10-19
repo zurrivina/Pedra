@@ -21,15 +21,11 @@ export async function loadConfig() {
   }
 }
 
-/**
- * Crea un viewer de Cesium minimalista
- */
-
 export function createViewer(containerId) {
   const viewer = new Cesium.Viewer(containerId, {
     animation: false,
-    baseLayerPicker: true,  // Actualizado: usar baseLayer en lugar de imageryProvider
-    navigationHelpButton: false,
+    baseLayerPicker: true,
+    navigationHelpButton: true,
     sceneModePicker: false,
     homeButton: false,
     geocoder: false,
@@ -38,18 +34,24 @@ export function createViewer(containerId) {
     selectionIndicator: false,
     infoBox: false,
     terrain: Cesium.Terrain.fromWorldTerrain(),
+    shadows: true,
     sceneMode: Cesium.SceneMode.SCENE3D
-  });
-
-  const navigationHelpButton = new Cesium.NavigationHelpButton({
-    container : 'navigationHelpButtonContainer'
   });
 
   viewer.scene.globe.depthTestAgainstTerrain = false;
   viewer.scene.skyAtmosphere.show = true;
   viewer.scene.fog.enabled = false;
   viewer.scene.globe.enableLighting = true;
-  viewer.shadows = false;
+
+  viewer.shadows = true;
+  viewer.scene.shadowMap.enabled = true;
+  viewer.scene.shadowMap.softShadows = true;
+  viewer.scene.shadowMap.size = 1024;
+  viewer.scene.shadowMap.darkness = 0.5;
+  viewer.scene.shadowMap.maximumDistance = 8000.0;
+
+  // Inicializar luz solar
+  viewer.scene.light = new Cesium.SunLight();
 
   if (!viewer.scene.pickPositionSupported) {
     console.warn("pickPosition no soportado");
@@ -160,14 +162,12 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
       allPositions.push(...positions);
       allLinePositions.push(positions);
 
-      // Color y ancho según grade
       const grades = [line.grade, line.grade_ss]
                     .filter(g => g && g.trim() !== "")
       const minGrade =  grades.length ? grades.sort().at(-1) : ""
       const lineColor = getColorByGrade(minGrade);
       const lineWidth = getLineWidthByGrade(minGrade);
 
-      // Crear entidad solo si positions es válido
       try {
         const entity = viewer.entities.add({
           polyline: {
@@ -176,7 +176,7 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
             material: lineColor.withAlpha(0.4),
             clampToGround: false,
             arcType: Cesium.ArcType.NONE,
-            shadows: Cesium.ShadowMode.ENABLED
+            shadows: Cesium.ShadowMode.DISABLED
           },
           customAttributes: { 
             ...line, 
@@ -189,7 +189,6 @@ export async function loadLinesFromDb(viewer, school, sector, block) {
         console.error(`Error creando entidad para línea ${line.name ?? 'Sin nombre'}:`, e);
       }
 
-      // Calcular posición óptima para label solo si hay positions
       const labelPos = calculateLabelPosition(positions, allLinePositions, lineIndex);
       labelData.push({
         position: labelPos,
@@ -351,4 +350,65 @@ export function enableLabelSeparation(viewer) {
       }
     }
   });
+}
+export let timeLabel = null;
+export let timeSlider = null;
+export let shadowInfo = null;
+
+export function createTimeControls(controlPanel) {
+  timeLabel = document.createElement('span');
+  timeLabel.id = 'timeLabel';
+  timeLabel.className = 'time-label';
+  timeLabel.textContent = '12:00';
+
+  const hourLabel = document.createElement('label');
+  hourLabel.appendChild(timeLabel);
+  hourLabel.className = 'time-label-container';
+
+  timeSlider = document.createElement('input');
+  timeSlider.type = 'range';
+  timeSlider.id = 'timeSlider';
+  timeSlider.min = 6;
+  timeSlider.max = 23;
+  timeSlider.step = 0.25;
+  timeSlider.value = 12;
+  timeSlider.className = 'time-slider';
+
+  // Añadir al panel
+  controlPanel.appendChild(hourLabel);
+  controlPanel.appendChild(timeSlider);
+
+  // Evento slider
+  timeSlider.addEventListener('input', e => {
+    updateSunTime(parseFloat(e.target.value));
+  });
+
+  // Inicializa hora
+  updateSunTime(parseFloat(timeSlider.value));
+}
+
+export function removeTimeControls() {
+  if (timeSlider) timeSlider.remove();
+  if (timeLabel) timeLabel.parentElement.remove();
+  if (shadowInfo) shadowInfo.remove();
+
+  timeSlider = null;
+  timeLabel = null;
+  shadowInfo = null;
+}
+
+export function updateSunTime(hour) {
+  const now = new Date();
+  now.setHours(hour);
+  now.setMinutes((hour % 1) * 60);
+
+  const julianDate = Cesium.JulianDate.fromDate(now);
+  viewer.clock.currentTime = julianDate;
+  viewer.scene.light = new Cesium.SunLight(julianDate);
+
+  if (timeLabel) {
+    const h = Math.floor(hour);
+    const m = Math.round((hour - h) * 60);
+    timeLabel.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+  }
 }

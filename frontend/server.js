@@ -37,7 +37,7 @@ app.get('/favicon.ico', (req, res) => {
 app.get('/:school/:sector/:block', (req, res) => {
     const { school, sector, block } = req.params;
     console.log(`Serving viewer for: ${school}/${sector}/${block}`);
-    const htmlPath = path.join(__dirname, 'public', 'block-viewer.html');
+    const htmlPath = path.join(__dirname, 'public', 'block.html');
     fs.readFile(htmlPath, 'utf8', (err, data) => {
         if (err) {
             console.error('Error reading HTML file:', err);
