@@ -36,6 +36,8 @@ services:
       PORT: ${BACKEND_PORT}
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}"
       CESIUM_TOKEN: ${CESIUM_TOKEN}
+      SECRET_KEY: ${SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
     ports:
       - "${BACKEND_PORT}:10000"
     volumes:

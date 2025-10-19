@@ -70,6 +70,7 @@ app.include_router(api_pedra.school_router, prefix=router_prefix, tags=["Schools
 app.include_router(api_pedra.sector_router, prefix=router_prefix, tags=["Sectors"])
 app.include_router(api_pedra.block_router, prefix=router_prefix, tags=["Blocks"])
 app.include_router(api_pedra.problem_router, prefix=router_prefix, tags=["Problems"])
+app.include_router(api_pedra.user_router, prefix=router_prefix, tags=["Users"])
 
 @app.get("/")
 async def root():
@@ -92,8 +93,6 @@ def get_config():
         "cesiumToken": os.getenv("CESIUM_TOKEN", "")
     })
 
-
-# Montar directorios estáticos con verificación
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 schools_dir = os.path.join(base_dir, config["modelsdir"])
 frontend_dir = os.path.join(base_dir, 'frontend')
