@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "10000:10000"
+    volumes:
+      - ./databases:/app/databases
+      - ./3dmodels:/app/3dmodels
+    environment:
+      - DATABASE_URL=duckdb:///app/databases/main.duckdb

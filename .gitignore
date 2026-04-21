@@ -1,0 +1,69 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+*.db
+*.log
+.python-version
+.env
+.env.*
+venv/
+.venv/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# pipenv
+Pipfile.lock
+
+# Pytest
+htmlcov/
+.pytest_cache/
+
+# Docker
+**/docker-compose.override.yml
+**/.docker
+
+# MyPy
+.mypy_cache/
+
+# SQLAlchemy
+*.db
+
+# duckdb
+databases/main.duckdb
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Vite/React
+dist/
+build/
+
+# IDEs
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logging
+*.log
+
+# Specific generated files
+frontend/*.env
+backend/*.env
+3dmodels

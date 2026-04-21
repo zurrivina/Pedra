@@ -1,0 +1,25 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from .. import crud, models, schemas
+from ..database import get_db
+
+router = APIRouter()
+
+
+@router.get("/schools/", response_model=list[schemas.School])
+def read_schools(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    schools = crud.get_schools(db, skip=skip, limit=limit)
+    return schools
+
+
+@router.get("/schools/{school_id}", response_model=schemas.School)
+def read_school(school_id: str, db: Session = Depends(get_db)):
+    db_school = crud.get_school(db, school_id=school_id)
+    if db_school is None:
+        raise HTTPException(status_code=404, detail="School not found")
+    return db_school
+
+
+@router.post("/schools/", response_model=schemas.School)
+def create_school(school: schemas.SchoolCreate, db: Session = Depends(get_db)):
+    return crud.create_school(db=db, school=school)
