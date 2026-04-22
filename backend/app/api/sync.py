@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 from typing import Dict
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -12,7 +13,7 @@ from ..sync_service import FileSyncService
 
 router = APIRouter()
 
-UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", "./3dmodels")).resolve()
+UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", "../3dmodels")).resolve()
 
 
 @router.post("/sync/import")
@@ -32,17 +33,6 @@ def import_filesystem_entities(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Sync failed: {str(e)}")
 
 
-# Legacy endpoint for backward compatibility
-def _load_metadata_file(path: Path) -> Dict:
-    if not path.exists():
-        return {}
-    try:
-        with path.open("r", encoding="utf-8") as f:
-            return json.load(f)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid JSON in metadata file {path}: {exc}")
-
-
 @router.post("/sync/import-legacy")
 def import_filesystem_entities_legacy(db: Session = Depends(get_db)):
     """Legacy import method - kept for compatibility"""
@@ -55,60 +45,63 @@ def import_filesystem_entities_legacy(db: Session = Depends(get_db)):
         if not school_dir.is_dir():
             continue
 
-        school_id = school_dir.name
-        school_meta = _load_metadata_file(school_dir / "metadata.json")
+        school_name = school_dir.name
 
-        school_record = crud.get_school(db, school_id)
+        school_record = crud.get_school_by_name(db, school_name)
         if not school_record:
-            school_payload = schemas.SchoolCreate(
-                id=school_id,
-                name=school_meta.get("name", school_id),
-                lat=school_meta.get("lat"),
-                lng=school_meta.get("lng"),
+            school_payload = schemas.School(
+                id=uuid4(),
+                name=school_name,
                 geometry=None,
             )
             crud.create_school(db=db, school=school_payload)
             imported["schools"] += 1
 
+            school_id   = school_payload.id
+            school_name = school_payload.name
+        else:
+            school_id   = school_record.id
+            school_name = school_record.name
+
         for sector_dir in sorted(school_dir.iterdir()):
             if not sector_dir.is_dir():
                 continue
 
-            sector_id = sector_dir.name
-            sector_meta = _load_metadata_file(sector_dir / "metadata.json")
+            sector_name = sector_dir.name
 
-            sector_record = crud.get_sector(db, sector_id)
+            sector_record = crud.get_sector_by_name(db, sector_name, school_id=school_id)
             if not sector_record:
-                sector_payload = schemas.SectorCreate(
-                    id=sector_id,
+                sector_payload = schemas.Sector(
+                    id=uuid4(),
                     school_id=school_id,
-                    name=sector_meta.get("name", sector_id),
-                    lat=sector_meta.get("lat"),
-                    lng=sector_meta.get("lng"),
+                    school_name=school_name,
+                    name=sector_name,
                     geometry=None,
                 )
                 crud.create_sector(db=db, sector=sector_payload)
                 imported["sectors"] += 1
+                sector_id   = sector_payload.id
+                sector_name = sector_payload.name
+            else:
+                sector_id   = sector_record.id
+                sector_name = sector_record.name
 
             for block_dir in sorted(sector_dir.iterdir()):
                 if not block_dir.is_dir():
                     continue
 
-                block_id = block_dir.name
-                block_meta = _load_metadata_file(block_dir / "metadata.json")
+                block_name = block_dir.name
 
-                block_record = crud.get_block(db, block_id)
+                block_record = crud.get_block_by_name(db, block_name, sector_id=sector_id)
                 if not block_record:
-                    model_file = block_dir / "model.glb"
-                    block_payload = schemas.BlockCreate(
-                        id=block_id,
+                    block_payload = schemas.Block(
+                        id=uuid4(),
                         sector_id=sector_id,
+                        sector_name=sector_name,
                         school_id=school_id,
-                        name=block_meta.get("name", block_id),
-                        lat=block_meta.get("lat"),
-                        lng=block_meta.get("lng"),
+                        school_name=school_name,
+                        name=block_name,
                         geometry=None,
-                        model_path=str(model_file.resolve()) if model_file.exists() else None,
                     )
                     crud.create_block(db=db, block=block_payload)
                     imported["blocks"] += 1
@@ -122,7 +115,7 @@ def import_filesystem_entities_legacy(db: Session = Depends(get_db)):
 
 @router.get("/blocks/{block_id}/metadata")
 def get_block_metadata(block_id: str, db: Session = Depends(get_db)):
-    block = crud.get_block(db, block_id=block_id)
+    block = crud.get_block_by_id(db, block_id=block_id)
     if not block:
         raise HTTPException(status_code=404, detail="Block not found")
 

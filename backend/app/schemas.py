@@ -1,98 +1,124 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, EmailStr, validator
+from typing import List, Optional
 from datetime import datetime
+from uuid import UUID
+from shapely import wkt
 
 
-class SchoolBase(BaseModel):
-    id: str
-    name: str
-    geometry: Optional[bytes] = None
-
-
-class SchoolCreate(SchoolBase):
-    pass
-
-
-class School(SchoolBase):
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class SectorBase(BaseModel):
-    id: str
-    school_id: str
-    name: str
-    geometry: Optional[bytes] = None
-
-
-class SectorCreate(SectorBase):
-    pass
-
-
-class Sector(SectorBase):
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class BlockBase(BaseModel):
-    id: str
-    sector_id: str
-    school_id: str
-    name: str
-    geometry: Optional[bytes] = None
-    model_path: Optional[str] = None
-
-
-class BlockCreate(BlockBase):
-    pass
-
-
-class Block(BlockBase):
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class RouteBase(BaseModel):
-    id: str
-    block_id: str
+class Route(BaseModel):
+    id: UUID
     name: str
     grade: str
-    description: Optional[str] = None
-    geometry: Optional[bytes] = None
+    grade_ss: str
+    length: float
+    height: float
+
+    block_id: UUID
+    sector_id: UUID
+    school_id: UUID
+
+    block_name: str
+    sector_name: str
+    school_name: str
+
+    geometry: Optional[str] = None
+    @validator('geometry')
+    def validate_geometry(cls, v):
+        if v is not None:
+            try:
+                wkt.loads(v)
+            except Exception:
+                raise ValueError('Invalid WKT geometry')
+        return v
+
+    class Config:
+        from_attributes = True
 
 
-class RouteCreate(RouteBase):
-    pass
+class Block(BaseModel):
+    id: UUID
+    name: str
+
+    sector_id: UUID
+    school_id: UUID
+
+    sector_name: str
+    school_name: str
+
+    geometry: Optional[str] = None
+    @validator('geometry')
+    def validate_geometry(cls, v):
+        if v is not None:
+            try:
+                wkt.loads(v)
+            except Exception:
+                raise ValueError('Invalid WKT geometry')
+        return v
+
+    class Config:
+        from_attributes = True
 
 
-class Route(RouteBase):
+class Sector(BaseModel):
+    id: UUID
+    name: str
+
+    school_id: UUID
+
+    school_name: str
+
+    geometry: Optional[str] = None
+    @validator('geometry')
+    def validate_geometry(cls, v):
+        if v is not None:
+            try:
+                wkt.loads(v)
+            except Exception:
+                raise ValueError('Invalid WKT geometry')
+        return v
+
+    class Config:
+        from_attributes = True
+
+
+class School(BaseModel):
+    id: UUID
+    name: str
+
+    geometry: Optional[str] = None
+
+    @validator('geometry')
+    def validate_geometry(cls, v):
+        if v is not None:
+            try:
+                wkt.loads(v)
+            except Exception:
+                raise ValueError('Invalid WKT geometry')
+        return v
+
+    class Config:
+        from_attributes = True
+
+
+class User(BaseModel):
+    id: UUID
+    username: str
+    email: EmailStr
+    is_active: bool
+    is_admin: bool
     created_at: datetime
 
     class Config:
         from_attributes = True
 
 
-class UserBase(BaseModel):
-    username: str
-    email: str
-
-
-class UserCreate(UserBase):
+class UserCreate(User):
     password: str
 
 
-class User(UserBase):
-    id: str
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
+class UserLogin(BaseModel):
+    username: str
+    password: str
 
 
 class Token(BaseModel):

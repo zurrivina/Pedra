@@ -28,8 +28,8 @@ class FileSyncService:
             if not school_path.is_dir():
                 continue
 
-            school_id = school_path.name
-            school = self._sync_school(db, school_id)
+            school_dir_name = school_path.name
+            school = self._sync_school(db, school_dir_name)
             if school:
                 stats["schools"] += 1
 
@@ -38,8 +38,8 @@ class FileSyncService:
                     if not sector_path.is_dir():
                         continue
 
-                    sector_id = sector_path.name
-                    sector = self._sync_sector(db, sector_id, school_id)
+                    sector_dir_name = sector_path.name
+                    sector = self._sync_sector(db, sector_dir_name, school)
                     if sector:
                         stats["sectors"] += 1
 
@@ -48,13 +48,13 @@ class FileSyncService:
                             if not block_path.is_dir():
                                 continue
 
-                            block_id = block_path.name
-                            block = self._sync_block(db, block_id, block_path, sector_id, school_id)
+                            block_dir_name = block_path.name
+                            block = self._sync_block(db, block_dir_name, block_path, sector)
                             if block:
                                 stats["blocks"] += 1
 
                                 # Load routes from parquet file
-                                routes_count = self._sync_routes(db, block_path, block_id)
+                                routes_count = self._sync_routes(db, block_path, block)
                                 stats["routes"] += routes_count
 
         # Update computed statistics
@@ -62,47 +62,48 @@ class FileSyncService:
 
         return stats
 
-    def _sync_school(self, db, school_id: str) -> Optional[models.School]:
+    def _sync_school(self, db, school_name: str) -> Optional[models.School]:
         """Sync a school directory to database"""
-        # Check if school exists
-        school = crud.get_school_by_id(db, school_id)
+        # Check if school exists by name
+        school_name = school_name.replace("_", " ").title()
+        school = crud.get_school_by_name(db, school_name)
         if school:
             return school
 
-        # Create new school with simple name
+        # Create new school with simple name (UUID auto-generated)
         school_data = {
-            "id": school_id,
-            "name": school_id.replace("_", " ").title(),
-            "description": f"Climbing school"
+            "name": school_name,
+            "geometry": None
         }
 
         school = crud.create_school(db, school_data)
-        logger.info(f"Created school: {school_id}")
+        logger.info(f"Created school: {school_name}")
         return school
 
-    def _sync_sector(self, db, sector_id: str, school_id: str) -> Optional[models.Sector]:
+    def _sync_sector(self, db, sector_dir_name: str, school: models.School) -> Optional[models.Sector]:
         """Sync a sector directory to database"""
-        # Check if sector exists
-        sector = crud.get_sector_by_id(db, sector_id)
+        # Check if sector exists by name and school
+        sector_name = sector_dir_name.replace("_", " ").title()
+        sector = crud.get_sector_by_name(db, sector_name, school.id)
         if sector:
             return sector
 
-        # Create new sector with simple name
+        # Create new sector with simple name (UUID auto-generated)
         sector_data = {
-            "id": sector_id,
-            "school_id": school_id,
-            "name": sector_id.replace("_", " ").title(),
-            "description": f"Sector"
+            "school_id": school.id,
+            "name": sector_name,
+            "geometry": None
         }
 
         sector = crud.create_sector(db, sector_data)
-        logger.info(f"Created sector: {sector_id} in school {school_id}")
+        logger.info(f"Created sector: {sector_name} in school {school.name}")
         return sector
 
-    def _sync_block(self, db, block_id: str, block_path: Path, sector_id: str, school_id: str) -> Optional[models.Block]:
+    def _sync_block(self, db, block_dir_name: str, block_path: Path, sector: models.Sector) -> Optional[models.Block]:
         """Sync a block directory to database"""
-        # Check if block exists
-        block = crud.get_block_by_id(db, block_id)
+        # Check if block exists by name and sector
+        block_name = block_dir_name.replace("_", " ").title()
+        block = crud.get_block_by_name(db, block_name, sector.id)
         if block:
             return block
 
@@ -114,23 +115,20 @@ class FileSyncService:
                 model_path = str(model_file.relative_to(self.base_path))
                 break
 
-        # Create new block with simple name
+        # Create new block with simple name (UUID auto-generated)
         block_data = {
-            "id": block_id,
-            "sector_id": sector_id,
-            "school_id": school_id,
-            "name": block_id.replace("_", " ").title(),
-            "description": f"Boulder block",
-            "geometry": None,  # Will be computed from 3D model later
-            "model_path": model_path,
-            "metadata": {}  # Will be populated with route statistics
+            "sector_id": sector.id,
+            "school_id": sector.school_id,
+            "name": block_name,
+            "geometry": None,
+            "model_path": model_path
         }
 
         block = crud.create_block(db, block_data)
-        logger.info(f"Created block: {block_id} in sector {sector_id}")
+        logger.info(f"Created block: {block_name} in sector {sector.name}")
         return block
 
-    def _sync_routes(self, db, block_path: Path, block_id: str) -> int:
+    def _sync_routes(self, db, block_path: Path, block: models.Block) -> int:
         """Sync routes from parquet file"""
         routes_file = block_path / "routes.parquet"
         if not routes_file.exists():
@@ -142,28 +140,26 @@ class FileSyncService:
 
             routes_created = 0
             for _, row in df.iterrows():
-                route_id = str(row.get("id", f"{block_id}_{routes_created}"))
+                route_name = row.get("name", f"Route {routes_created + 1}")
 
-                # Check if route exists
-                existing_route = crud.get_route_by_id(db, route_id)
+                # Check if route exists by name and block
+                existing_route = crud.get_route_by_name(db, route_name, block.id)
                 if existing_route:
                     continue
 
-                # Create route data
+                # Create route data (UUID auto-generated)
                 route_data = {
-                    "id": route_id,
-                    "block_id": block_id,
-                    "name": row.get("name", f"Route {routes_created + 1}"),
+                    "block_id": block.id,
+                    "name": route_name,
                     "grade": row.get("grade", "Unknown"),
                     "description": row.get("description", ""),
-                    "geometry": row.get("geometry"),  # WKB geometry if present
-                    "metadata": row.get("characteristics", {}).to_dict() if hasattr(row.get("characteristics"), "to_dict") else row.get("characteristics", {})
+                    "geometry": row.get("geometry")
                 }
 
                 crud.create_route(db, route_data)
                 routes_created += 1
 
-            logger.info(f"Created {routes_created} routes for block {block_id}")
+            logger.info(f"Created {routes_created} routes for block {block.name}")
             return routes_created
 
         except Exception as e:
@@ -172,48 +168,6 @@ class FileSyncService:
 
     def _update_statistics(self, db):
         """Update computed statistics for blocks, sectors, and schools from routes"""
-        # Update block statistics based on routes
-        blocks = crud.get_blocks(db)
-        for block in blocks:
-            routes = crud.get_routes_by_block(db, block.id)
-            if routes:
-                # Compute statistics from routes
-                grades = [route.grade for route in routes if route.grade and route.grade != "Unknown"]
-                difficulties = sorted(list(set(grades))) if grades else []
-
-                block.metadata = {
-                    "total_problems": len(routes),
-                    "difficulties": difficulties,
-                    "grade_range": f"{min(difficulties)} - {max(difficulties)}" if difficulties else "Unknown"
-                }
-                db.commit()
-
-        # Update sector statistics (aggregate from blocks)
-        sectors = crud.get_sectors(db)
-        for sector in sectors:
-            blocks = crud.get_blocks_by_sector(db, sector.id)
-            total_problems = sum(block.metadata.get("total_problems", 0) for block in blocks)
-            all_difficulties = []
-            for block in blocks:
-                all_difficulties.extend(block.metadata.get("difficulties", []))
-
-            sector.metadata = {
-                "total_problems": total_problems,
-                "difficulties": sorted(list(set(all_difficulties)))
-            }
-            db.commit()
-
-        # Update school statistics (aggregate from sectors)
-        schools = crud.get_schools(db)
-        for school in schools:
-            sectors = crud.get_sectors_by_school(db, school.id)
-            total_problems = sum(sector.metadata.get("total_problems", 0) for sector in sectors)
-            all_difficulties = []
-            for sector in sectors:
-                all_difficulties.extend(sector.metadata.get("difficulties", []))
-
-            school.metadata = {
-                "total_problems": total_problems,
-                "difficulties": sorted(list(set(all_difficulties)))
-            }
-            db.commit()
+        # Statistics tracking disabled - metadata field not in models
+        # Consider adding metadata JSON field to models if statistics storage is needed
+        pass
