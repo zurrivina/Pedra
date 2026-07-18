@@ -7,7 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 export default function BlockDetail() {
   const { blockId } = useParams<{ blockId: string }>()
   const [block, setBlock] = useState<Block | null>(null)
-  const [metadata, setMetadata] = useState<any>(null)
+  const [metadata, setMetadata] = useState<Record<string, unknown> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)

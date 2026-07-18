@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import './App.css'
-import { AuthProvider, useAuthContext } from './context/AuthContext'
+import { AuthProvider } from './context/AuthContext'
+import { useAuth } from './hooks/useAuth'
 import SchoolList from './pages/SchoolList'
 import SchoolDetail from './pages/SchoolDetail'
 import CreateSchool from './pages/CreateSchool'
@@ -17,7 +18,7 @@ import Register from './pages/Register'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function AuthBanner() {
-  const { isAuthenticated, signOut, token } = useAuthContext()
+  const { isAuthenticated, signOut, token } = useAuth()
   return (
     <div style={{ marginBottom: '12px' }}>
       {isAuthenticated ? (
