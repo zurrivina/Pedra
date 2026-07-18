@@ -67,3 +67,7 @@ Thumbs.db
 frontend/*.env
 backend/*.env
 3dmodels
+
+# Superpowers plan files (local only)
+docs/superpowers/
+docs/
