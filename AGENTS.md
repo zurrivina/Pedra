@@ -23,7 +23,8 @@ docker compose up --build -d
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json
-- **`frontend/src/`** – `App.tsx` routes, `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `components/ProtectedRoute.tsx`, pages in `pages/`
+- **`frontend/src/`** – `App.tsx` routes (`/blocks/:blockId/viewer` for 3D), `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `components/ProtectedRoute.tsx`, pages in `pages/`
+- **`frontend/src/pages/BlockViewer.tsx`** – 3D viewer: MapLibre + three.js custom layer, renders `.glb` tiles with route line overlays (WKT LINESTRINGZ)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
@@ -39,14 +40,14 @@ docker compose up --build -d
 
 ## Status
 
-**Current phase:** 3 – File Synchronization (complete)
+**Current phase:** 4 – 3D Visualization (complete)
 
 | Phase | Name | Status |
 |-------|------|--------|
 | 1 | Foundation (Backend Core) | ✅ Done |
 | 2 | Frontend Setup | ✅ Done |
 | 3 | File Synchronization | ✅ Done |
-| 4 | 3D Visualization | 📋 Future |
+| 4 | 3D Visualization | ✅ Done |
 | 5 | Airflow Integration | 📋 Future |
 | 6 | Deployment & Production | 📋 Future |
 
@@ -54,3 +55,10 @@ docker compose up --build -d
 
 - **Public** (no auth): school/sector/block list/detail, register, login
 - **Protected** (auth required): create forms, sync import
+
+## 3D Visualization stack
+
+- **MapLibre GL JS** for 2D maps (replaced Leaflet)
+- **three.js** for 3D rendering (custom MapLibre custom layer)
+- **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
+- **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
