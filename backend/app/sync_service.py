@@ -110,7 +110,7 @@ class FileSyncService:
                         school_id, school_name,
                         sector_id, sector_name,
                         block_id, block_name) -> int:
-        """Load problems.json and create routes. Works for both flat and hierarchical layouts."""
+                        """Load problems.json and create routes. Works for both flat and hierarchical layouts."""
         from app.problems_reader import load_problems
 
         if not problems_file.exists():
