@@ -55,6 +55,17 @@ export type Block = {
   created_at?: string
 }
 
+export type Route = {
+  id: string
+  name: string
+  grade?: string | null
+  grade_ss?: string | null
+  length?: number | null
+  height?: number | null
+  block_id: string
+  geometry?: string | null
+}
+
 export async function fetchSectors(schoolId?: string): Promise<Sector[]> {
   const params = new URLSearchParams()
   if (schoolId) params.append('school_id', schoolId)
@@ -88,6 +99,14 @@ export async function fetchBlockById(id: string): Promise<Block> {
   const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(id)}`)
   if (!response.ok) {
     throw new Error(`Failed to fetch block: ${response.statusText}`)
+  }
+  return response.json()
+}
+
+export async function fetchBlockRoutes(blockId: string): Promise<Route[]> {
+  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/routes`)
+  if (!response.ok) {
+    throw new Error(`Failed to fetch block routes: ${response.statusText}`)
   }
   return response.json()
 }
