@@ -1,13 +1,16 @@
 import { useParams, Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { fetchBlockById, fetchBlockMetadata, Block } from '../services/api'
-// ponytail: leaflet removed, map placeholder until three.js/maplibre integration
+import maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 
 export default function BlockDetail() {
   const { blockId } = useParams<{ blockId: string }>()
   const [block, setBlock] = useState<Block | null>(null)
   const [metadata, setMetadata] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const mapContainer = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
 
   useEffect(() => {
     if (!blockId) return
@@ -19,8 +22,8 @@ export default function BlockDetail() {
         try {
           const meta = await fetchBlockMetadata(decodeURIComponent(blockId))
           setMetadata(meta)
-        } catch (metaErr) {
-          // Metadata not available, that's ok
+        } catch {
+          // Metadata not available
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unknown error')
@@ -28,8 +31,32 @@ export default function BlockDetail() {
     })()
   }, [blockId])
 
-  if (error) return <div className="error">{error}</div>
+  useEffect(() => {
+    if (!block || !mapContainer.current || mapRef.current) return
 
+    const center: [number, number] = block.lat && block.lng ? [block.lng, block.lat] : [0, 0]
+    const zoom = block.lat && block.lng ? 13 : 2
+
+    const map = new maplibregl.Map({
+      container: mapContainer.current,
+      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      center,
+      zoom,
+    })
+
+    if (block.lat && block.lng) {
+      new maplibregl.Marker()
+        .setLngLat([block.lng, block.lat])
+        .setPopup(new maplibregl.Popup().setText(block.name))
+        .addTo(map)
+    }
+
+    mapRef.current = map
+
+    return () => { map.remove(); mapRef.current = null }
+  }, [block])
+
+  if (error) return <div className="error">{error}</div>
   if (!block) return <div>Loading block...</div>
 
   return (
@@ -46,9 +73,7 @@ export default function BlockDetail() {
           <pre>{JSON.stringify(metadata, null, 2)}</pre>
         </div>
       )}
-      <div style={{ height: '400px', width: '100%', background: '#eee', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        Map placeholder — 3D viewer coming soon
-      </div>
+      <div ref={mapContainer} style={{ height: '400px', width: '100%' }} />
       <Link to="/blocks">← Back to blocks</Link>
     </div>
   )
