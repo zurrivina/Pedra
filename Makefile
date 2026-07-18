@@ -10,20 +10,16 @@ install-be:
 	cd backend && poetry install
 
 # --- Dev servers ---
-dev: dev-be dev-fe
-
-dev-fe:
+dev:
+	cd backend && poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload &
 	cd frontend && npm run dev
-
-dev-be:
-	cd backend && poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload
 
 # --- Docker ---
 up:
-	docker compose up --build -d
+	docker-compose up --build -d
 
 down:
-	docker compose down
+	docker-compose down
 
 # --- Build ---
 build-fe:
