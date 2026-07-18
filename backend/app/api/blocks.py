@@ -31,3 +31,8 @@ def read_block(block_id: UUID, db: Session = Depends(get_db)):
 @router.post("/blocks/", response_model=schemas.Block)
 def create_block(block: schemas.Block, db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
     return crud.create_block(db=db, block=block)
+
+
+@router.get("/blocks/{block_id}/routes", response_model=list[schemas.Route])
+def read_block_routes(block_id: UUID, db: Session = Depends(get_db)):
+    return db.query(models.Route).filter(models.Route.block_id == block_id).all()
