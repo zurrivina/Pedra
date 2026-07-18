@@ -1,8 +1,7 @@
 import { useParams, Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { fetchBlockById, fetchBlockMetadata, Block } from '../services/api'
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
-import 'leaflet/dist/leaflet.css'
+// ponytail: leaflet removed, map placeholder until three.js/maplibre integration
 
 export default function BlockDetail() {
   const { blockId } = useParams<{ blockId: string }>()
@@ -33,9 +32,6 @@ export default function BlockDetail() {
 
   if (!block) return <div>Loading block...</div>
 
-  const center: [number, number] = block.lat && block.lng ? [block.lat, block.lng] : [0, 0]
-  const zoom = block.lat && block.lng ? 13 : 2
-
   return (
     <div>
       <h2>{block.name}</h2>
@@ -50,18 +46,8 @@ export default function BlockDetail() {
           <pre>{JSON.stringify(metadata, null, 2)}</pre>
         </div>
       )}
-      <div style={{ height: '400px', width: '100%' }}>
-        <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }}>
-          <TileLayer
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          />
-          {block.lat && block.lng && (
-            <Marker position={[block.lat, block.lng]}>
-              <Popup>{block.name}</Popup>
-            </Marker>
-          )}
-        </MapContainer>
+      <div style={{ height: '400px', width: '100%', background: '#eee', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        Map placeholder — 3D viewer coming soon
       </div>
       <Link to="/blocks">← Back to blocks</Link>
     </div>
