@@ -71,3 +71,7 @@ backend/*.env
 # Superpowers plan files (local only)
 docs/superpowers/
 docs/
+
+# Dotfiles / local config
+.*
+opencode.json
