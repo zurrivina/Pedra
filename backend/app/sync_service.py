@@ -1,4 +1,3 @@
-import os
 import pandas as pd
 from pathlib import Path
 from typing import Dict, Optional
@@ -55,9 +54,6 @@ class FileSyncService:
                                 # Load routes from parquet file
                                 routes_count = self._sync_routes(db, block_path, block)
                                 stats["routes"] += routes_count
-
-        # Update computed statistics
-        self._update_statistics(db)
 
         return stats
 
@@ -133,7 +129,7 @@ class FileSyncService:
         }
 
         block = crud.create_block(db, block_data)
-        logger.info(f"Created block: {block_name} in sector {sector.name}")
+        logger.info(f"Created block: {display_name} in sector {sector.name}")
         return block
 
     def _sync_routes(self, db, block_path: Path, block: models.Block) -> int:
@@ -180,9 +176,3 @@ class FileSyncService:
         except Exception as e:
             logger.error(f"Failed to read routes from {routes_file}: {e}")
             return 0
-
-    def _update_statistics(self, db):
-        """Update computed statistics for blocks, sectors, and schools from routes"""
-        # Statistics tracking disabled - metadata field not in models
-        # Consider adding metadata JSON field to models if statistics storage is needed
-        pass
