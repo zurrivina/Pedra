@@ -93,10 +93,6 @@ def get_blocks(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.Block).offset(skip).limit(limit).all()
 
 
-def get_blocks_by_sector_id(db: Session, sector_id: UUID):
-    return db.query(models.Block).filter(models.Block.sector_id == sector_id).all()
-
-
 def create_block(db: Session, block: Union[schemas.Block, Dict]):
     data = _to_dict(block)
     # Filter out unknown fields
@@ -120,16 +116,8 @@ def create_block(db: Session, block: Union[schemas.Block, Dict]):
     db.commit()
     db.refresh(db_block)
     return db_block
-def get_route_by_id(db: Session, route_id: UUID):
-    return db.query(models.Route).filter(models.Route.id == route_id).first()
-
-
 def get_route_by_name(db: Session, name: str, block_id: UUID):
     return db.query(models.Route).filter(models.Route.name == name, models.Route.block_id == block_id).first()
-
-
-def get_routes_by_block_id(db: Session, block_id: UUID):
-    return db.query(models.Route).filter(models.Route.block_id == block_id).all()
 
 
 def create_route(db: Session, route: Union[schemas.Route, Dict]):
@@ -170,13 +158,8 @@ def get_user_by_email(db: Session, email: str):
     return db.query(models.User).filter(models.User.email == email).first()
 
 
-def get_user_by_id(db: Session, user_id: UUID):
-    return db.query(models.User).filter(models.User.id == user_id).first()
-
-
 def create_user(db: Session, user: schemas.UserCreate):
-    from passlib.context import CryptContext
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    from app.api.auth import pwd_context
     hashed_password = pwd_context.hash(user.password)
     db_user = models.User(
         id=uuid4(),
