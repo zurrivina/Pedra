@@ -94,13 +94,21 @@ export default function BlockViewer() {
         const loader = new GLTFLoader()
         loader.load(
           `${tileBaseUrl}${block.model_path}/tiles/0/0/0/0.glb`,
-          (gltf) => { scene!.add(gltf.scene) },
+          (gltf) => {
+            const modelAsMercator = maplibregl.MercatorCoordinate.fromLngLat([lng, lat], 0)
+            const modelScale = modelAsMercator.meterInMercatorCoordinateUnits()
+            gltf.scene.applyMatrix4(
+              new THREE.Matrix4()
+                .makeTranslation(modelAsMercator.x, modelAsMercator.y, modelAsMercator.z)
+                .scale(new THREE.Vector3(modelScale, -modelScale, modelScale))
+            )
+            scene!.add(gltf.scene)
+          },
           undefined,
           (err) => console.error('Failed to load .glb:', err)
         )
 
         const originMercator = maplibregl.MercatorCoordinate.fromLngLat([lng, lat], 0)
-        const scale = originMercator.meterInMercatorCoordinateUnits()
 
         routes.forEach(r => {
           if (!r.geometry || !scene) return
@@ -109,9 +117,9 @@ export default function BlockViewer() {
           const vectors = points.map(([lon, lat, alt]) => {
             const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], alt)
             return new THREE.Vector3(
-              (m.x - originMercator.x) / scale,
-              alt,
-              -(m.y - originMercator.y) / scale
+              m.x - originMercator.x,
+              m.z,
+              -(m.y - originMercator.y)
             )
           })
           const geometry = new THREE.BufferGeometry().setFromPoints(vectors)
@@ -128,12 +136,9 @@ export default function BlockViewer() {
       },
       render(_gl, args) {
         if (!renderer || !scene || !camera) return
-        const m = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
-        const l = new THREE.Matrix4()
-        camera.projectionMatrix = m.multiply(l)
+        camera.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
         renderer.resetState()
         renderer.render(scene, camera)
-        map.triggerRepaint()
       },
     }
 
