@@ -1,0 +1,68 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+  "agent": {
+    "build": {
+      "mode": "primary",
+      "permission": {
+        "edit": "allow",
+        "bash": "allow"
+      }
+    },
+    "plan": {
+      "mode": "primary",
+      "permission": {
+        "edit": "deny",
+        "bash": "deny"
+      }
+    },
+    "backend": {
+      "description": "Python/FastAPI/DuckDB backend development in backend/",
+      "mode": "subagent",
+      "prompt": "You work on Pedra's backend in backend/. Stack: FastAPI + DuckDB + SQLAlchemy + Pydantic v2. Use poetry for deps. DuckDB does not support SQLAlchemy relationships — those are gated behind USE_POSTGRES. Geometry stored as WKT strings. Tests: poetry run pytest -q. Follow existing patterns in backend/app/. Do not add unused imports or dead code.",
+      "permission": {
+        "edit": "allow",
+        "bash": {
+          "cd backend && poetry *": "allow",
+          "cd backend && python *": "allow",
+          "*": "ask"
+        }
+      }
+    },
+    "frontend": {
+      "description": "React/TypeScript frontend development in frontend/",
+      "mode": "subagent",
+      "prompt": "You work on Pedra's frontend in frontend/. Stack: React 18 + Vite 4 + TypeScript 5 + react-router-dom 7. Use npm. TypeScript strict: noUnusedLocals/noUnusedParameters are errors. Tests: npm run test (vitest). Lint: npm run lint. Follow existing patterns in frontend/src/. Raw fetch() in services/api.ts, no axios.",
+      "permission": {
+        "edit": "allow",
+        "bash": {
+          "cd frontend && npm *": "allow",
+          "cd frontend && npx *": "allow",
+          "*": "ask"
+        }
+      }
+    },
+    "devops": {
+      "description": "Docker, deployment, CI/CD infrastructure",
+      "mode": "subagent",
+      "prompt": "You handle Pedra's infrastructure: Docker Compose, deployment configs, CI/CD. Backend port: 10000, frontend port: 5173. DuckDB data in databases/. 3D models in 3dmodels/. docker-compose.yml currently only defines backend service.",
+      "permission": {
+        "edit": "allow",
+        "bash": {
+          "docker *": "allow",
+          "docker compose *": "allow",
+          "*": "ask"
+        }
+      }
+    },
+    "docs": {
+      "description": "Documentation writing and maintenance",
+      "mode": "subagent",
+      "prompt": "You write and maintain Pedra's documentation. AGENTS.md is the canonical project reference. README.md is public-facing. Do not duplicate content between them. Keep docs concise — no essays.",
+      "permission": {
+        "edit": "allow",
+        "bash": "deny"
+      }
+    }
+  }
+}
