@@ -1,0 +1,86 @@
+import json
+import os
+import tempfile
+
+os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
+
+from app.problems_reader import load_problems
+
+
+def test_load_problems_name_field():
+    data = [{"name": "Route A", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert len(result) == 1
+    assert result[0]["name"] == "Route A"
+    assert result[0]["grade"] == "6a"
+    assert result[0]["height"] == 4.0
+
+
+def test_load_problems_nombre_field():
+    data = [{"nombre": "Route B", "grade": "7a", "height": 5.0, "positions": [[40.1, -3.1, 110.0]]}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result[0]["name"] == "Route B"
+
+
+def test_load_problems_lenght_typo():
+    data = [{"name": "Route C", "grade": "5c", "lenght": 8.0, "height": 3.5, "positions": []}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result[0]["length"] == 8.0
+
+
+def test_positions_to_wkt_line():
+    positions = [[40.0, -3.0, 100.0], [40.1, -3.1, 110.0]]
+    data = [{"name": "R", "positions": positions}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result[0]["geometry"] == "LINESTRINGZ(-3.0 40.0 100.0, -3.1 40.1 110.0)"
+
+
+def test_positions_to_wkt_point():
+    positions = [[40.0, -3.0, 100.0]]
+    data = [{"name": "R", "positions": positions}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result[0]["geometry"] == "POINTZ(-3.0 40.0 100.0)"
+
+
+def test_empty_positions_no_geometry():
+    data = [{"name": "R", "positions": []}]
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result[0]["geometry"] is None
+
+
+def test_load_problems_empty_file():
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump([], f)
+        f.flush()
+        result = load_problems(f.name)
+    os.unlink(f.name)
+    assert result == []
+
+
+def test_load_problems_missing_file():
+    result = load_problems("/nonexistent/path.json")
+    assert result == []
