@@ -1,14 +1,16 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from uuid import UUID
 from .. import crud, models, schemas
 from ..database import get_db
+from .auth import get_current_user
 
 router = APIRouter()
 
 
 @router.get("/blocks/", response_model=list[schemas.Block])
-def read_blocks(skip: int = 0, limit: int = 100, sector_id: UUID = None, school_id: UUID = None, db: Session = Depends(get_db)):
+def read_blocks(skip: int = 0, limit: int = 100, sector_id: Optional[UUID] = None, school_id: Optional[UUID] = None, db: Session = Depends(get_db)):
     query = db.query(models.Block)
     if sector_id:
         query = query.filter(models.Block.sector_id == sector_id)
@@ -27,5 +29,5 @@ def read_block(block_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/blocks/", response_model=schemas.Block)
-def create_block(block: schemas.Block, db: Session = Depends(get_db)):
+def create_block(block: schemas.Block, db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
     return crud.create_block(db=db, block=block)

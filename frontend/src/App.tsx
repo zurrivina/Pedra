@@ -38,7 +38,7 @@ function App() {
         <div className="App">
           <header className="App-header">
             <h1>Pedra Climbing Guide</h1>
-            <p>Phase 2 Frontend: schools list from backend</p>
+            <p>Phase 3: File Synchronization</p>
             <AuthBanner />
             <nav>
               <Link to="/schools">Schools</Link> | <Link to="/sectors">Sectors</Link> | <Link to="/blocks">Blocks</Link> | <Link to="/sync">Sync</Link> | <Link to="/create-school">Create school</Link> | <Link to="/create-sector">Create sector</Link> | <Link to="/create-block">Create block</Link> | <Link to="/register">Register</Link> | <Link to="/login">Login</Link>

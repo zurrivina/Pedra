@@ -9,6 +9,14 @@ export type School = {
 
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:10000/api/v1'
 
+function getAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem('pedra_access_token')
+  if (token) {
+    return { 'Authorization': `Bearer ${token}` }
+  }
+  return {}
+}
+
 export async function fetchSchools(): Promise<School[]> {
   const response = await fetch(`${baseUrl}/schools`)
   if (!response.ok) {
@@ -106,7 +114,7 @@ export async function login(username: string, password: string): Promise<{ acces
 export async function createSchool(payload: Partial<School>): Promise<School> {
   const response = await fetch(`${baseUrl}/schools`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
@@ -118,7 +126,7 @@ export async function createSchool(payload: Partial<School>): Promise<School> {
 export async function createSector(payload: Partial<Sector>): Promise<Sector> {
   const response = await fetch(`${baseUrl}/sectors`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
@@ -130,7 +138,7 @@ export async function createSector(payload: Partial<Sector>): Promise<Sector> {
 export async function createBlock(payload: Partial<Block>): Promise<Block> {
   const response = await fetch(`${baseUrl}/blocks`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
   })
   if (!response.ok) {
@@ -139,7 +147,7 @@ export async function createBlock(payload: Partial<Block>): Promise<Block> {
   return response.json()
 }
 
-export async function register(username: string, email: string, password: string): Promise<any> {
+export async function register(username: string, email: string, password: string): Promise<Record<string, unknown>> {
   const response = await fetch(`${baseUrl}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -151,7 +159,7 @@ export async function register(username: string, email: string, password: string
   return response.json()
 }
 
-export async function fetchBlockMetadata(id: string): Promise<any> {
+export async function fetchBlockMetadata(id: string): Promise<Record<string, unknown>> {
   const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(id)}/metadata`)
   if (!response.ok) {
     throw new Error(`Failed to fetch block metadata: ${response.statusText}`)
@@ -159,8 +167,8 @@ export async function fetchBlockMetadata(id: string): Promise<any> {
   return response.json()
 }
 
-export async function importFromFilesystem(): Promise<any> {
-  const response = await fetch(`${baseUrl}/sync/import`, { method: 'POST' })
+export async function importFromFilesystem(): Promise<{ imported: Record<string, number> }> {
+  const response = await fetch(`${baseUrl}/sync/import`, { method: 'POST', headers: getAuthHeaders() })
   if (!response.ok) {
     throw new Error(`Failed to import filesystem entities: ${response.statusText}`)
   }

@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { api } from '../services/api'
+import { login, fetchSchools, createSchool } from '../services/api'
 
-// Mock fetch globally
-global.fetch = vi.fn()
+const mockFetch = vi.fn()
+global.fetch = mockFetch
+
+const baseUrl = 'http://localhost:10000/api/v1'
 
 describe('API Service', () => {
   beforeEach(() => {
@@ -12,47 +14,65 @@ describe('API Service', () => {
   describe('login', () => {
     it('should login successfully', async () => {
       const mockResponse = { access_token: 'token123', token_type: 'bearer' }
-      ;(global.fetch as any).mockResolvedValueOnce({
+      mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve(mockResponse),
       })
 
-      const result = await api.login('user', 'pass')
+      const result = await login('user', 'pass')
 
-      expect(global.fetch).toHaveBeenCalledWith('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'user', password: 'pass' }),
-      })
+      expect(global.fetch).toHaveBeenCalledWith(
+        `${baseUrl}/auth/token`,
+        expect.objectContaining({ method: 'POST' })
+      )
       expect(result).toEqual(mockResponse)
     })
 
     it('should throw error on login failure', async () => {
-      ;(global.fetch as any).mockResolvedValueOnce({
+      mockFetch.mockResolvedValueOnce({
         ok: false,
-        status: 401,
+        statusText: 'Unauthorized',
       })
 
-      await expect(api.login('user', 'wrong')).rejects.toThrow('Login failed')
+      await expect(login('user', 'wrong')).rejects.toThrow('Login failed')
     })
   })
 
-  describe('getSchools', () => {
+  describe('fetchSchools', () => {
     it('should fetch schools', async () => {
-      const mockSchools = [{ id: 1, name: 'School 1' }]
-      ;(global.fetch as any).mockResolvedValueOnce({
+      const mockSchools = [{ id: '1', name: 'School 1' }]
+      mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve(mockSchools),
       })
 
-      const result = await api.getSchools()
+      const result = await fetchSchools()
 
-      expect(global.fetch).toHaveBeenCalledWith('/api/schools/', {
-        headers: { Authorization: 'Bearer null' },
-      })
+      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/schools`)
       expect(result).toEqual(mockSchools)
     })
   })
 
-  // Add more tests for other API functions...
+  describe('createSchool', () => {
+    it('should send auth header when token exists', async () => {
+      localStorage.setItem('pedra_access_token', 'test-token')
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ id: '1', name: 'New School' }),
+      })
+
+      await createSchool({ name: 'New School' })
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        `${baseUrl}/schools`,
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer test-token',
+          }),
+        })
+      )
+      localStorage.removeItem('pedra_access_token')
+    })
+  })
 })

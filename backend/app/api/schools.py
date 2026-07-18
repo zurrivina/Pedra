@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 from .. import crud, schemas
 from ..database import get_db
+from .auth import get_current_user
 
 router = APIRouter()
 
@@ -22,5 +23,5 @@ def read_school(school_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/schools/", response_model=schemas.School)
-def create_school(school: schemas.School, db: Session = Depends(get_db)):
+def create_school(school: schemas.School, db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
     return crud.create_school(db=db, school=school)

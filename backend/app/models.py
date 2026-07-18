@@ -1,4 +1,3 @@
-import os
 from sqlalchemy import (
     Column, 
     String, 
@@ -11,15 +10,13 @@ from sqlalchemy import (
     Uuid
 )
 from sqlalchemy.orm import relationship
-from .database import Base
+from .database import Base, USE_POSTGRES
 from uuid import uuid4
-
-USE_POSTGRES = os.getenv("USE_POSTGRES", "false").lower() == "true"
 
 class Route(Base):
     __tablename__ = "routes"
 
-    id = Column(Uuid, primary_key=True, index=True, default=uuid4)
+    id = Column(Uuid(as_uuid=True), primary_key=True, index=True, default=uuid4)
     name = Column(String, nullable=False)
     grade = Column(String, nullable=True)
     grade_ss = Column(String, nullable=True)
@@ -63,6 +60,7 @@ class Block(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(String, nullable=False)
+    model_path = Column(String, nullable=True)
     geometry = Column(String, nullable=True)
 
     sector_id = Column(Uuid(as_uuid=True), ForeignKey("sectors.id"))

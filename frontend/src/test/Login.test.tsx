@@ -1,47 +1,48 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
+import { AuthProvider } from '../context/AuthContext'
 import Login from '../pages/Login'
 
-// Mock the API
 vi.mock('../services/api', () => ({
-  api: {
-    login: vi.fn(),
-  },
+  login: vi.fn(),
 }))
 
-const { api } = await import('../services/api')
+const { login: mockLogin } = await import('../services/api')
+const mockedLogin = vi.mocked(mockLogin)
 
 describe('Login Component', () => {
   it('should render login form', () => {
     render(
-      <BrowserRouter>
-        <Login />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <Login />
+        </BrowserRouter>
+      </AuthProvider>
     )
 
     expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /login/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
   })
 
   it('should call login on form submit', async () => {
-    ;(api.login as any).mockResolvedValueOnce({ access_token: 'token' })
+    mockedLogin.mockResolvedValueOnce({ access_token: 'token', token_type: 'bearer' })
 
     render(
-      <BrowserRouter>
-        <Login />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <Login />
+        </BrowserRouter>
+      </AuthProvider>
     )
 
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'user' } })
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'pass' } })
-    fireEvent.click(screen.getByRole('button', { name: /login/i }))
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
 
     await waitFor(() => {
-      expect(api.login).toHaveBeenCalledWith('user', 'pass')
+      expect(mockedLogin).toHaveBeenCalledWith('user', 'pass')
     })
   })
-
-  // Add more tests for error handling, etc.
 })

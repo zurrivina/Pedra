@@ -1,4 +1,6 @@
 import os
+import tempfile
+
 os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
 
 import pytest

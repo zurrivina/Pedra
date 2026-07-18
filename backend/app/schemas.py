@@ -1,17 +1,18 @@
-from pydantic import BaseModel, EmailStr, validator
-from typing import List, Optional
+from pydantic import BaseModel, EmailStr, ConfigDict, model_validator
+from typing import Optional
 from datetime import datetime
 from uuid import UUID
-from shapely import wkt
 
 
 class Route(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     name: str
-    grade: str
-    grade_ss: str
-    length: float
-    height: float
+    grade: Optional[str] = None
+    grade_ss: Optional[str] = None
+    length: Optional[float] = None
+    height: Optional[float] = None
 
     block_id: UUID
     sector_id: UUID
@@ -22,20 +23,11 @@ class Route(BaseModel):
     school_name: str
 
     geometry: Optional[str] = None
-    @validator('geometry')
-    def validate_geometry(cls, v):
-        if v is not None:
-            try:
-                wkt.loads(v)
-            except Exception:
-                raise ValueError('Invalid WKT geometry')
-        return v
-
-    class Config:
-        from_attributes = True
 
 
 class Block(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     name: str
 
@@ -45,21 +37,24 @@ class Block(BaseModel):
     sector_name: str
     school_name: str
 
+    model_path: Optional[str] = None
     geometry: Optional[str] = None
-    @validator('geometry')
-    def validate_geometry(cls, v):
-        if v is not None:
-            try:
-                wkt.loads(v)
-            except Exception:
-                raise ValueError('Invalid WKT geometry')
-        return v
+    lat: Optional[float] = None
+    lng: Optional[float] = None
 
-    class Config:
-        from_attributes = True
+    @model_validator(mode='before')
+    def convert_lat_lng(cls, values):
+        if isinstance(values, dict):
+            lat = values.get('lat')
+            lng = values.get('lng')
+            if lat is not None and lng is not None and not values.get('geometry'):
+                values['geometry'] = f'POINT ({lng} {lat})'
+        return values
 
 
 class Sector(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     name: str
 
@@ -68,39 +63,42 @@ class Sector(BaseModel):
     school_name: str
 
     geometry: Optional[str] = None
-    @validator('geometry')
-    def validate_geometry(cls, v):
-        if v is not None:
-            try:
-                wkt.loads(v)
-            except Exception:
-                raise ValueError('Invalid WKT geometry')
-        return v
+    lat: Optional[float] = None
+    lng: Optional[float] = None
 
-    class Config:
-        from_attributes = True
+    @model_validator(mode='before')
+    def convert_lat_lng(cls, values):
+        if isinstance(values, dict):
+            lat = values.get('lat')
+            lng = values.get('lng')
+            if lat is not None and lng is not None and not values.get('geometry'):
+                values['geometry'] = f'POINT ({lng} {lat})'
+        return values
 
 
 class School(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     name: str
 
     geometry: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
 
-    @validator('geometry')
-    def validate_geometry(cls, v):
-        if v is not None:
-            try:
-                wkt.loads(v)
-            except Exception:
-                raise ValueError('Invalid WKT geometry')
-        return v
-
-    class Config:
-        from_attributes = True
+    @model_validator(mode='before')
+    def convert_lat_lng(cls, values):
+        if isinstance(values, dict):
+            lat = values.get('lat')
+            lng = values.get('lng')
+            if lat is not None and lng is not None and not values.get('geometry'):
+                values['geometry'] = f'POINT ({lng} {lat})'
+        return values
 
 
 class User(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     username: str
     email: EmailStr
@@ -108,11 +106,10 @@ class User(BaseModel):
     is_admin: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
-
-class UserCreate(User):
+class UserCreate(BaseModel):
+    username: str
+    email: EmailStr
     password: str
 
 

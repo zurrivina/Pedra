@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from typing import Union, Dict
+from typing import Union, Dict, Optional
 from uuid import uuid4, UUID
 from . import models, schemas
 
@@ -8,7 +8,7 @@ def _to_dict(obj: Union[schemas.BaseModel, Dict]) -> Dict:
     """Convert Pydantic model or dict to dict"""
     if isinstance(obj, dict):
         return obj
-    return obj.dict()
+    return obj.model_dump()
 
 
 def get_school_by_id(db: Session, school_id: UUID):
@@ -64,10 +64,10 @@ def create_sector(db: Session, sector: Union[schemas.Sector, Dict]):
     # Filter out unknown fields
     valid_fields = {
         k: v for k, v in data.items() if k in [
-            'id', 
-            'school_id', 
-            'school_name',
+            'id',
             'name', 
+            'school_id', 
+            'school_name', 
             'geometry'
             ]
         }
@@ -102,12 +102,13 @@ def create_block(db: Session, block: Union[schemas.Block, Dict]):
     # Filter out unknown fields
     valid_fields = {
         k: v for k, v in data.items() if k in [
-            'id', 
+            'id',
             'sector_id',
-            'sector_name', 
+            'sector_name',
             'school_id',
-            'school_name', 
-            'name', 
+            'school_name',
+            'name',
+            'model_path',
             'geometry'
         ]
     }
@@ -119,9 +120,7 @@ def create_block(db: Session, block: Union[schemas.Block, Dict]):
     db.commit()
     db.refresh(db_block)
     return db_block
-
-
-def get_route_by_id(db: Session, route_id: str):
+def get_route_by_id(db: Session, route_id: UUID):
     return db.query(models.Route).filter(models.Route.id == route_id).first()
 
 
@@ -138,16 +137,18 @@ def create_route(db: Session, route: Union[schemas.Route, Dict]):
     # Filter out unknown fields
     valid_fields = {
         k: v for k, v in data.items() if k in [
-            'id', 
+            'id',
             'block_id',
             'block_name',
             'sector_id',
             'sector_name',
             'school_id',
             'school_name',
-            'name', 
-            'grade', 
-            'description', 
+            'name',
+            'grade',
+            'grade_ss',
+            'length',
+            'height',
             'geometry'
         ]
     }
@@ -165,6 +166,10 @@ def get_user_by_username(db: Session, username: str):
     return db.query(models.User).filter(models.User.username == username).first()
 
 
+def get_user_by_email(db: Session, email: str):
+    return db.query(models.User).filter(models.User.email == email).first()
+
+
 def get_user_by_id(db: Session, user_id: UUID):
     return db.query(models.User).filter(models.User.id == user_id).first()
 
@@ -177,7 +182,7 @@ def create_user(db: Session, user: schemas.UserCreate):
         id=uuid4(),
         username=user.username,
         email=user.email,
-        password_hash=hashed_password
+        hashed_password=hashed_password
     )
     db.add(db_user)
     db.commit()
