@@ -1,7 +1,6 @@
 from sqlalchemy import (
     Column, 
     String, 
-    TIMESTAMP, 
     func, 
     Float,
     ForeignKey,
@@ -173,12 +172,3 @@ class User(Base):
     is_admin = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-
-class Reconstruction(Base):
-    __tablename__ = "reconstructions"
-
-    id = Column(Uuid, primary_key=True, index=True, default=uuid4)
-    block_id = Column(Uuid, index=True)
-    status = Column(String)
-    progress = Column(Float, default=0.0)
-    started_at = Column(TIMESTAMP, server_default=func.now())
