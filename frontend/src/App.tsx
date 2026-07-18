@@ -9,6 +9,7 @@ import SectorDetail from './pages/SectorDetail'
 import CreateSector from './pages/CreateSector'
 import BlockList from './pages/BlockList'
 import BlockDetail from './pages/BlockDetail'
+import BlockViewer from './pages/BlockViewer'
 import CreateBlock from './pages/CreateBlock'
 import Sync from './pages/Sync'
 import Login from './pages/Login'
@@ -54,6 +55,7 @@ function App() {
             <Route path="/sectors/:sectorId" element={<SectorDetail />} />
             <Route path="/blocks" element={<BlockList />} />
             <Route path="/blocks/:blockId" element={<BlockDetail />} />
+            <Route path="/blocks/:blockId/viewer" element={<BlockViewer />} />
             <Route path="/sync" element={<ProtectedRoute><Sync /></ProtectedRoute>} />
             <Route path="/create-school" element={<ProtectedRoute><CreateSchool /></ProtectedRoute>} />
             <Route path="/create-sector" element={<ProtectedRoute><CreateSector /></ProtectedRoute>} />

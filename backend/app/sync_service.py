@@ -90,12 +90,8 @@ class FileSyncService:
         if block:
             return block
 
-        model_path = None
-        for ext in [".glb", ".gltf", ".obj"]:
-            model_file = block_path / f"model{ext}"
-            if model_file.exists():
-                model_path = str(model_file.relative_to(self.base_path))
-                break
+        # Store the block's directory path relative to3dmodels/ (for tile loading)
+        model_path = str(block_path.relative_to(self.base_path))
 
         block = crud.create_block(db, {
             "sector_id": sector.id, "sector_name": sector.name,

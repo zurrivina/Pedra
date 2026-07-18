@@ -66,6 +66,9 @@ export default function BlockDetail() {
       <p>Sector ID: {block.sector_id}</p>
       <p>School ID: {block.school_id}</p>
       <p>Model Path: {block.model_path ?? 'N/A'}</p>
+      {block.model_path && (
+        <p><Link to={`/blocks/${encodeURIComponent(block.id!)}/viewer`}>Ver en 3D</Link></p>
+      )}
       <p>Created: {block.created_at ?? 'N/A'}</p>
       {metadata && (
         <div>

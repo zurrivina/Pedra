@@ -1,5 +1,7 @@
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from .database import engine
 from . import models
 from .api import schools, sectors, blocks, auth, sync
@@ -7,6 +9,10 @@ from .api import schools, sectors, blocks, auth, sync
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Pedra Backend", version="0.1.0")
+
+_3dmodels_path = Path(__file__).resolve().parents[2] / "3dmodels"
+if _3dmodels_path.is_dir():
+    app.mount("/static/3dmodels", StaticFiles(directory=str(_3dmodels_path)), name="3dmodels")
 
 app.add_middleware(
     CORSMiddleware,
