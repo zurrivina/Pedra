@@ -16,7 +16,7 @@ COPY pyproject.toml poetry.lock* ./
 
 # Install dependencies without dev for runtime; use --no-interaction
 RUN poetry config virtualenvs.create false --local && \
-    poetry install --no-dev --no-interaction --no-ansi
+    poetry install --no-interaction --no-ansi
 
 COPY . .
 
