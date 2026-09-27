@@ -48,10 +48,15 @@ export type Block = {
   sector_id: string
   school_id: string
   name: string
+  sector_name?: string
+  school_name?: string
   lat?: number | null
   lng?: number | null
   geometry?: string | null
   model_path?: string | null
+  h3_index?: string | null
+  centroid_lat?: number | null
+  centroid_lng?: number | null
   created_at?: string
 }
 

@@ -3,6 +3,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
 
 from sqlalchemy import create_engine
@@ -64,3 +66,28 @@ def test_sync_idempotent():
 
         assert stats1["routes"] == 1
         assert stats2["routes"] == 0
+
+
+def test_sync_block_h3_from_splat():
+    db = _setup_db()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        block = Path(tmpdir) / "school" / "sector" / "block"
+        block.mkdir(parents=True)
+        # georeferenced splat: xyz == lat/lng/alt
+        buf = bytearray()
+        import struct
+        for (x, y, z) in [(40.41, -3.71, 1000.0), (40.42, -3.72, 1001.0)]:
+            buf += struct.pack("<3f", x, y, z)
+            buf += struct.pack("<3f", 1, 1, 1)
+            buf += struct.pack("<4B", 255, 255, 255, 255)
+            buf += struct.pack("<4B", 0, 0, 0, 0)
+        (block / "model.splat").write_bytes(bytes(buf))
+
+        stats = FileSyncService(base_path=tmpdir).scan_and_sync(db)
+
+        assert stats["blocks"] == 1
+        b = db.query(models.Block).first()
+        assert b.h3_index is not None
+        assert len(b.h3_index) == 15
+        assert b.centroid_lat == pytest.approx(40.415, abs=1e-4)
+        assert b.centroid_lng == pytest.approx(-3.715, abs=1e-4)

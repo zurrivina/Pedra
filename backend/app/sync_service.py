@@ -2,7 +2,10 @@ from pathlib import Path
 from typing import Dict, Optional
 import logging
 
+import h3
+
 from app import models, crud
+from app.geo import block_geo
 
 logger = logging.getLogger(__name__)
 
@@ -93,11 +96,19 @@ class FileSyncService:
         # Store the block's directory path relative to3dmodels/ (for tile loading)
         model_path = str(block_path.relative_to(self.base_path))
 
-        block = crud.create_block(db, {
+        # Derive location + H3 from the block's 3D model
+        create_data = {
             "sector_id": sector.id, "sector_name": sector.name,
             "school_id": sector.school_id, "school_name": sector.school_name,
             "name": display_name, "model_path": model_path, "geometry": None,
-        })
+        }
+        lat, lng = block_geo(block_path)
+        if lat is not None and lng is not None:
+            create_data["centroid_lat"] = lat
+            create_data["centroid_lng"] = lng
+            create_data["h3_index"] = h3.latlng_to_cell(lat, lng, 15)
+
+        block = crud.create_block(db, create_data)
         logger.info(f"Created block: {display_name} in sector {sector.name}")
         return block
 

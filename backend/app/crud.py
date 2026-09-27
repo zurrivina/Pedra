@@ -105,7 +105,10 @@ def create_block(db: Session, block: Union[schemas.Block, Dict]):
             'school_name',
             'name',
             'model_path',
-            'geometry'
+            'geometry',
+            'h3_index',
+            'centroid_lat',
+            'centroid_lng'
         ]
     }
     # Generate UUID if not provided

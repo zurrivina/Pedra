@@ -41,6 +41,9 @@ class Block(BaseModel):
     geometry: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
+    h3_index: Optional[str] = None
+    centroid_lat: Optional[float] = None
+    centroid_lng: Optional[float] = None
 
     @model_validator(mode='before')
     def convert_lat_lng(cls, values):

@@ -15,6 +15,7 @@ import CreateBlock from './pages/CreateBlock'
 import Sync from './pages/Sync'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import ExploreMap from './pages/ExploreMap'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function AuthBanner() {
@@ -43,13 +44,14 @@ function App() {
             <p>Phase 3: File Synchronization</p>
             <AuthBanner />
             <nav>
-              <Link to="/schools">Schools</Link> | <Link to="/sectors">Sectors</Link> | <Link to="/blocks">Blocks</Link> | <Link to="/sync">Sync</Link> | <Link to="/create-school">Create school</Link> | <Link to="/create-sector">Create sector</Link> | <Link to="/create-block">Create block</Link> | <Link to="/register">Register</Link> | <Link to="/login">Login</Link>
+              <Link to="/map">Map</Link> | <Link to="/schools">Schools</Link> | <Link to="/sectors">Sectors</Link> | <Link to="/blocks">Blocks</Link> | <Link to="/sync">Sync</Link> | <Link to="/create-school">Create school</Link> | <Link to="/create-sector">Create sector</Link> | <Link to="/create-block">Create block</Link> | <Link to="/register">Register</Link> | <Link to="/login">Login</Link>
             </nav>
           </header>
 
         <main>
           <Routes>
-            <Route path="/" element={<SchoolList />} />
+            <Route path="/" element={<ExploreMap />} />
+            <Route path="/map" element={<ExploreMap />} />
             <Route path="/schools" element={<SchoolList />} />
             <Route path="/schools/:schoolId" element={<SchoolDetail />} />
             <Route path="/sectors" element={<SectorList />} />

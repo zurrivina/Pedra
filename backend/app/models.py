@@ -61,6 +61,9 @@ class Block(Base):
     name = Column(String, nullable=False)
     model_path = Column(String, nullable=True)
     geometry = Column(String, nullable=True)
+    h3_index = Column(String, nullable=True)
+    centroid_lat = Column(Float, nullable=True)
+    centroid_lng = Column(Float, nullable=True)
 
     sector_id = Column(Uuid(as_uuid=True), ForeignKey("sectors.id"))
     school_id = Column(Uuid(as_uuid=True), ForeignKey("schools.id"))
