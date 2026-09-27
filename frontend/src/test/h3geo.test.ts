@@ -1,44 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { cellToChildren, cellToParent, getResolution } from 'h3-js'
-import { compactCellsFromIndices, centroidToCell, cellToPolygon, aggregateCells } from '../services/h3geo'
+import { getResolution, latLngToCell } from 'h3-js'
+import { cellToPolygon, aggregateCells } from '../services/h3geo'
 
 const MADRID_LAT = 40.4168
 const MADRID_LNG = -3.7038
 
+const cellAt = (lat: number, lng: number) => latLngToCell(lat, lng, 15)
+
 describe('h3geo', () => {
-  it('computes an r15 cell from lat/lng', () => {
-    const cell = centroidToCell(MADRID_LAT, MADRID_LNG)
-    expect(cell).not.toBeNull()
-    expect(cell!.length).toBe(15)
-  })
-
-  it('returns null for missing coords', () => {
-    expect(centroidToCell(null, null)).toBeNull()
-    expect(centroidToCell(40.0, null)).toBeNull()
-  })
-
-  it('compacts a full hexagon of children into one parent', () => {
-    const parent = cellToParent(centroidToCell(MADRID_LAT, MADRID_LNG)!, 14)
-    const children = cellToChildren(parent, 15)
-    expect(children.length).toBe(7)
-    const compacted = compactCellsFromIndices(children)
-    expect(compacted).toEqual([parent])
-  })
-
-  it('does not compact cells from different parents', () => {
-    const a = centroidToCell(MADRID_LAT, MADRID_LNG)!
-    const b = centroidToCell(MADRID_LAT + 0.01, MADRID_LNG + 0.01)!
-    const compacted = compactCellsFromIndices([a, b])
-    expect(compacted.length).toBe(2)
-  })
-
-  it('drops nulls and empty input', () => {
-    expect(compactCellsFromIndices([])).toEqual([])
-    expect(compactCellsFromIndices([null, undefined])).toEqual([])
-  })
-
   it('converts a cell to a geojson polygon ring', () => {
-    const cell = centroidToCell(MADRID_LAT, MADRID_LNG)!
+    const cell = cellAt(MADRID_LAT, MADRID_LNG)
     const ring = cellToPolygon(cell)
     // geojson rings have 7 points: 6 vertices + closing point, ordered [lng, lat]
     expect(ring.length).toBe(7)
@@ -49,8 +20,8 @@ describe('h3geo', () => {
   })
 
   it('aggregates scattered cells up to a shared ancestor', () => {
-    const a = centroidToCell(MADRID_LAT, MADRID_LNG)!
-    const b = centroidToCell(MADRID_LAT + 0.0005, MADRID_LNG + 0.0005)!
+    const a = cellAt(MADRID_LAT, MADRID_LNG)
+    const b = cellAt(MADRID_LAT + 0.0005, MADRID_LNG + 0.0005)
     const aggregated = aggregateCells([a, b])
     expect(aggregated.length).toBeGreaterThan(0)
     expect(aggregated.length).toBeLessThan(3)

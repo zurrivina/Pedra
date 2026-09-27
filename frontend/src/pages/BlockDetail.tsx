@@ -34,8 +34,8 @@ export default function BlockDetail() {
   useEffect(() => {
     if (!block || !mapContainer.current || mapRef.current) return
 
-    const center: [number, number] = block.lat && block.lng ? [block.lng, block.lat] : [0, 0]
-    const zoom = block.lat && block.lng ? 13 : 2
+    const center: [number, number] = block.centroid_lat && block.centroid_lng ? [block.centroid_lng, block.centroid_lat] : [0, 0]
+    const zoom = block.centroid_lat && block.centroid_lng ? 13 : 2
 
     const map = new maplibregl.Map({
       container: mapContainer.current,
@@ -44,9 +44,9 @@ export default function BlockDetail() {
       zoom,
     })
 
-    if (block.lat && block.lng) {
+    if (block.centroid_lat && block.centroid_lng) {
       new maplibregl.Marker()
-        .setLngLat([block.lng, block.lat])
+        .setLngLat([block.centroid_lng, block.centroid_lat])
         .setPopup(new maplibregl.Popup().setText(block.name))
         .addTo(map)
     }

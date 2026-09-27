@@ -28,13 +28,37 @@ describe('API Service', () => {
       expect(result).toEqual(mockResponse)
     })
 
-    it('should throw error on login failure', async () => {
+    it('should throw the JSON detail on failure', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         statusText: 'Unauthorized',
+        json: () => Promise.resolve({ detail: 'Bad credentials' }),
       })
 
-      await expect(login('user', 'wrong')).rejects.toThrow('Login failed')
+      await expect(login('user', 'wrong')).rejects.toThrow('Bad credentials')
+    })
+
+    it('should fall back to statusText when the body is not JSON', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        statusText: 'Internal Server Error',
+        json: () => Promise.reject(new Error('not json')),
+      })
+
+      await expect(login('user', 'pass')).rejects.toThrow('Internal Server Error')
+    })
+
+    it('should clear the stored token on 401 before throwing', async () => {
+      localStorage.setItem('pedra_access_token', 'expired-token')
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        json: () => Promise.resolve({ detail: 'Token expired' }),
+      })
+
+      await expect(fetchSchools()).rejects.toThrow('Token expired')
+      expect(localStorage.getItem('pedra_access_token')).toBeNull()
     })
   })
 
