@@ -1,44 +1,40 @@
-.PHONY: install dev dev-fe dev-be up down build lint test test-fe test-be clean
+.PHONY: install dev up down build lint test test-fe test-be clean
 
 # --- Install ---
-install: install-fe install-be
-
-install-fe:
-	cd frontend && npm install
-
-install-be:
+install:
 	cd backend && poetry install
+	cd frontend && npm install
 
 # --- Dev servers ---
 dev:
-	cd backend && poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload &
+	cd backend && SECRET_KEY=dev poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload &
 	cd frontend && npm run dev
 
 # --- Docker ---
+# Prefer compose v2 (plugin); fall back to standalone docker-compose (v1)
 up:
-	docker-compose up --build -d
+	docker compose up --build -d || docker-compose up --build -d
 
 down:
-	docker-compose down
+	docker compose down || docker-compose down
 
 # --- Build ---
-build-fe:
+build:
 	cd frontend && npm run build
 
-# --- Lint & Typecheck ---
+# --- Lint ---
 lint:
 	cd frontend && npm run lint
 
 # --- Tests ---
-test: test-fe test-be
-
-test-fe:
-	cd frontend && npm run test
+test: test-be test-fe
 
 test-be:
 	cd backend && poetry run pytest -q
 
+test-fe:
+	cd frontend && npx vitest run
+
 # --- Cleanup ---
 clean:
 	rm -rf frontend/node_modules frontend/dist
-	cd backend && poetry cache clear --all . -n 2>/dev/null; true
