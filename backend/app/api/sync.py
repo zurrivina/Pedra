@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# app/api/sync.py -> parents[3] is the repo root (parents[2] would be backend/)
+ROOT_DIR = Path(__file__).resolve().parents[3]
 UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(ROOT_DIR / "3dmodels"))).resolve()
 
 

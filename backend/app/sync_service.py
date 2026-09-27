@@ -102,8 +102,16 @@ class FileSyncService:
 
     def _sync_block(self, db, block_dir_name: str, block_path: Path, sector: models.Sector) -> Tuple[Optional[models.Block], bool]:
         display_name = self._dir_to_name(block_dir_name)
+        lat, lng = block_geo(block_path)
+
         block = crud.get_block_by_name(db, display_name, sector.id)
         if block:
+            # Files are the source of truth: heal a missing/stale location so
+            # re-import fixes old bad centroids without wiping the DB.
+            if lat is not None and (block.centroid_lat, block.centroid_lng) != (lat, lng):
+                block.centroid_lat = lat
+                block.centroid_lng = lng
+                block.h3_index = h3.latlng_to_cell(lat, lng, 15)
             return block, False
 
         # Store the block's directory path relative to 3dmodels/ (for tile loading)
@@ -115,7 +123,6 @@ class FileSyncService:
             "school_id": sector.school_id, "school_name": sector.school_name,
             "name": display_name, "model_path": model_path, "geometry": None,
         }
-        lat, lng = block_geo(block_path)
         if lat is not None and lng is not None:
             create_data["centroid_lat"] = lat
             create_data["centroid_lng"] = lng
@@ -143,7 +150,15 @@ class FileSyncService:
 
             # Route identity is (name, block): the same route name in
             # another block of the same school is a different route.
-            if crud.get_route_by_name(db, route_name, block_id):
+            existing = crud.get_route_by_name(db, route_name, block_id)
+            if existing:
+                # Files are the source of truth: refresh mutable fields so
+                # grade/geometry edits propagate on re-import.
+                existing.grade = problem.get("grade")
+                existing.grade_ss = problem.get("grade_ss")
+                existing.length = problem.get("length")
+                existing.height = problem.get("height")
+                existing.geometry = problem.get("geometry")
                 continue
 
             crud.create_route(db, {

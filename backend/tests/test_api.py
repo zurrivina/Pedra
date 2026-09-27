@@ -148,3 +148,26 @@ def test_block_routes_endpoint_returns_synced_routes(client, db_session, tmp_pat
     assert len(routes) == 1
     assert routes[0]["name"] == "R1"
     assert routes[0]["block_name"] == "Block"
+
+
+# --- default UPLOADS_DIR resolves to the repo's 3dmodels/ ---
+
+def test_default_uploads_dir_points_at_repo_3dmodels():
+    """Regression: sync.py lives in app/api/, so parents[2] is backend/, not the repo root."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    env = {k: v for k, v in os.environ.items() if k != "UPLOADS_DIR"}
+    result = subprocess.run(
+        [sys.executable, "-c",
+         "from app.api.sync import UPLOADS_DIR; "
+         "import sys; "
+         "print(UPLOADS_DIR); "
+         "sys.exit(0 if UPLOADS_DIR.name == '3dmodels' "
+         "and not str(UPLOADS_DIR).endswith('backend/3dmodels') else 1)"],
+        env=env, cwd=backend_dir, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
