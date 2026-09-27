@@ -1,4 +1,5 @@
 import os
+import threading
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -19,10 +20,17 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
 
+# NullPool gives every session its own connection, and DuckDB rejects a second
+# concurrent attach of the same file ("Unique file handle conflict") — fires
+# whenever the frontend does parallel fetches. Serialize session lifetime so
+# only one connection exists at a time.
+_DB_LOCK = threading.Lock()
+
 
 def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    with _DB_LOCK:
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
