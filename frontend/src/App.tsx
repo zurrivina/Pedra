@@ -19,7 +19,7 @@ import ExploreMap from './pages/ExploreMap'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function AuthBanner() {
-  const { isAuthenticated, signOut, token } = useAuth()
+  const { isAuthenticated, signOut } = useAuth()
   return (
     <div style={{ marginBottom: '12px' }}>
       {isAuthenticated ? (
@@ -29,7 +29,6 @@ function AuthBanner() {
       ) : (
         <span>Not logged in</span>
       )}
-      {token && <div style={{ fontSize: '0.9rem' }}>Token: {token.slice(0, 12)}...</div>}
     </div>
   )
 }

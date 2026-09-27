@@ -1,7 +1,10 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
 from .. import crud, models, schemas
 from ..database import get_db
 from .auth import get_current_user
@@ -16,8 +19,7 @@ def read_blocks(skip: int = 0, limit: int = 100, sector_id: Optional[UUID] = Non
         query = query.filter(models.Block.sector_id == sector_id)
     if school_id:
         query = query.filter(models.Block.school_id == school_id)
-    blocks = query.offset(skip).limit(limit).all()
-    return blocks
+    return query.offset(skip).limit(limit).all()
 
 
 @router.get("/blocks/{block_id}", response_model=schemas.Block)
@@ -29,8 +31,25 @@ def read_block(block_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/blocks/", response_model=schemas.Block)
-def create_block(block: schemas.Block, db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
-    return crud.create_block(db=db, block=block)
+def create_block(
+    block: schemas.BlockCreate,
+    db: Session = Depends(get_db),
+    current_user: schemas.User = Depends(get_current_user),
+):
+    sector = crud.get_sector_by_id(db, sector_id=block.sector_id)
+    if sector is None:
+        raise HTTPException(status_code=404, detail="Sector not found")
+    data = block.model_dump()
+    data["sector_name"] = sector.name
+    data["school_id"] = sector.school_id
+    data["school_name"] = sector.school_name
+    try:
+        db_block = crud.create_block(db=db, block=data)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Block already exists in this sector")
+    return db_block
 
 
 @router.get("/blocks/{block_id}/routes", response_model=list[schemas.Route])

@@ -1,77 +1,42 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.sqlite3
-*.db
-*.log
-.python-version
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+
+# Environments / secrets
 .env
 .env.*
+!.env.example
 venv/
 .venv/
 
-# Virtual environments
-.venv/
-venv/
-ENV/
-env/
-
-# pipenv
-Pipfile.lock
-
-# Pytest
-htmlcov/
-.pytest_cache/
-
-# Docker
-**/docker-compose.override.yml
-**/.docker
-
-# MyPy
-.mypy_cache/
-
-# SQLAlchemy
+# DuckDB
+databases/
+*.duckdb
+*.duckdb.wal
 *.db
-
-# duckdb
-databases/main.duckdb
 
 # Node
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
+*.log
 
 # Vite/React
 dist/
 build/
 
-# IDEs
+# IDEs / OS
 .vscode/
 .idea/
-*.iml
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Logging
-*.log
-
-# Specific generated files
-frontend/*.env
-backend/*.env
-3dmodels
+# Local-only content and config
+3dmodels/
+opencode.json
+.superpowers/
+.zed/
 
 # Superpowers plan files (local only)
 docs/superpowers/
-docs/
-
-# Dotfiles / local config
-.*
-opencode.json

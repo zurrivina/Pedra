@@ -1,19 +1,23 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
 from sqlalchemy import (
-    Column, 
-    String, 
-    func, 
+    Boolean,
+    Column,
+    DateTime,
     Float,
     ForeignKey,
-    Boolean, 
-    DateTime,
-    Uuid
+    String,
+    UniqueConstraint,
+    Uuid,
 )
-from sqlalchemy.orm import relationship
-from .database import Base, USE_POSTGRES
-from uuid import uuid4
+
+from .database import Base
+
 
 class Route(Base):
     __tablename__ = "routes"
+    __table_args__ = (UniqueConstraint("name", "block_id"),)
 
     id = Column(Uuid(as_uuid=True), primary_key=True, index=True, default=uuid4)
     name = Column(String, nullable=False)
@@ -31,31 +35,10 @@ class Route(Base):
     sector_name = Column(String)
     school_name = Column(String)
 
-    if USE_POSTGRES:
-        block = relationship(
-            "Block", 
-            back_populates="routes", 
-            lazy='selectin', 
-            foreign_keys=[block_id]
-            )
-
-        sector = relationship(
-            "Sector", 
-            back_populates="routes", 
-            lazy='selectin', 
-            foreign_keys=[sector_id]
-            )
-        
-        school = relationship(
-            "School", 
-            back_populates="routes", 
-            lazy='selectin', 
-            foreign_keys=[school_id]
-            )
-
 
 class Block(Base):
     __tablename__ = "blocks"
+    __table_args__ = (UniqueConstraint("name", "sector_id"),)
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(String, nullable=False)
@@ -71,32 +54,10 @@ class Block(Base):
     sector_name = Column(String)
     school_name = Column(String)
 
-    if USE_POSTGRES:
-        sector = relationship(
-            "Sector", 
-            back_populates="blocks", 
-            lazy='selectin', 
-            foreign_keys=[sector_id]
-            )
-        
-        school = relationship(
-            "School", 
-            back_populates="blocks", 
-            lazy='selectin', 
-            foreign_keys=[school_id]
-            )
-
-        routes = relationship(
-            "Route", 
-            back_populates="block", 
-            cascade="all, delete-orphan", 
-            lazy='selectin', 
-            foreign_keys="[Route.block_id]"
-            )
-    
 
 class Sector(Base):
     __tablename__ = "sectors"
+    __table_args__ = (UniqueConstraint("name", "school_id"),)
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(String, nullable=False)
@@ -106,63 +67,14 @@ class Sector(Base):
 
     school_name = Column(String)
 
-    if USE_POSTGRES:
-        school = relationship(
-            "School", 
-            back_populates="sectors", 
-            lazy='selectin', 
-            foreign_keys=[school_id]
-            )
-        
-        blocks = relationship(
-            "Block", 
-            back_populates="sector", 
-            cascade="all, delete-orphan", 
-            lazy='selectin',
-            foreign_keys="[Block.sector_id]"
-            )
-        
-        routes = relationship(
-            "Route", 
-            back_populates="sector", 
-            cascade="all, delete-orphan", 
-            lazy='selectin',
-            foreign_keys="[Route.sector_id]"
-            )
-    
 
 class School(Base):
     __tablename__ = "schools"
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
-    name = Column(String, nullable=False)
+    name = Column(String, nullable=False, unique=True)
     geometry = Column(String)
 
-    if USE_POSTGRES:
-        sectors = relationship(
-            "Sector", 
-            back_populates="school", 
-            cascade="all, delete-orphan", 
-            lazy='selectin',
-            foreign_keys="[Sector.school_id]"
-            )
-        
-        blocks = relationship(
-            "Block", 
-            back_populates="school", 
-            cascade="all, delete-orphan", 
-            lazy='selectin',
-            foreign_keys="[Block.school_id]"
-            )
-        
-        routes = relationship(
-            "Route", 
-            back_populates="school", 
-            cascade="all, delete-orphan", 
-            lazy='selectin',
-            foreign_keys="[Route.school_id]"
-            )
-    
 
 class User(Base):
     __tablename__ = "users"
@@ -172,6 +84,5 @@ class User(Base):
     email = Column(String, unique=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
-    is_admin = Column(Boolean, default=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
+    # Python-side default: DuckDB's now() requires the pytz module.
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

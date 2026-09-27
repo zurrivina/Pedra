@@ -1,7 +1,29 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, model_validator
-from typing import Optional
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+
+
+def _lat_lng_to_geometry(values):
+    """Input convention: a lat/lng pair becomes a POINT geometry."""
+    if isinstance(values, dict):
+        lat, lng = values.get("lat"), values.get("lng")
+        if lat is not None and lng is not None and not values.get("geometry"):
+            values["geometry"] = f"POINT ({lng} {lat})"
+    return values
+
+
+class _GeoInputMixin(BaseModel):
+    """Input fields for entities that accept a location as lat/lng or WKT."""
+
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    geometry: Optional[str] = None
+
+    @model_validator(mode="before")
+    def convert_lat_lng(cls, values):
+        return _lat_lng_to_geometry(values)
 
 
 class Route(BaseModel):
@@ -26,6 +48,8 @@ class Route(BaseModel):
 
 
 class Block(BaseModel):
+    """Response schema. Creation input is BlockCreate (lat/lng -> geometry)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -39,20 +63,18 @@ class Block(BaseModel):
 
     model_path: Optional[str] = None
     geometry: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
     h3_index: Optional[str] = None
     centroid_lat: Optional[float] = None
     centroid_lng: Optional[float] = None
 
-    @model_validator(mode='before')
-    def convert_lat_lng(cls, values):
-        if isinstance(values, dict):
-            lat = values.get('lat')
-            lng = values.get('lng')
-            if lat is not None and lng is not None and not values.get('geometry'):
-                values['geometry'] = f'POINT ({lng} {lat})'
-        return values
+
+class BlockCreate(_GeoInputMixin):
+    name: str
+    sector_id: UUID
+    model_path: Optional[str] = None
+    h3_index: Optional[str] = None
+    centroid_lat: Optional[float] = None
+    centroid_lng: Optional[float] = None
 
 
 class Sector(BaseModel):
@@ -60,23 +82,14 @@ class Sector(BaseModel):
 
     id: UUID
     name: str
-
     school_id: UUID
-
     school_name: str
-
     geometry: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
 
-    @model_validator(mode='before')
-    def convert_lat_lng(cls, values):
-        if isinstance(values, dict):
-            lat = values.get('lat')
-            lng = values.get('lng')
-            if lat is not None and lng is not None and not values.get('geometry'):
-                values['geometry'] = f'POINT ({lng} {lat})'
-        return values
+
+class SectorCreate(_GeoInputMixin):
+    name: str
+    school_id: UUID
 
 
 class School(BaseModel):
@@ -84,19 +97,11 @@ class School(BaseModel):
 
     id: UUID
     name: str
-
     geometry: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
 
-    @model_validator(mode='before')
-    def convert_lat_lng(cls, values):
-        if isinstance(values, dict):
-            lat = values.get('lat')
-            lng = values.get('lng')
-            if lat is not None and lng is not None and not values.get('geometry'):
-                values['geometry'] = f'POINT ({lng} {lat})'
-        return values
+
+class SchoolCreate(_GeoInputMixin):
+    name: str
 
 
 class User(BaseModel):
@@ -106,19 +111,14 @@ class User(BaseModel):
     username: str
     email: EmailStr
     is_active: bool
-    is_admin: bool
     created_at: datetime
 
 
 class UserCreate(BaseModel):
     username: str
     email: EmailStr
-    password: str
-
-
-class UserLogin(BaseModel):
-    username: str
-    password: str
+    # 72 bytes is bcrypt's hard ceiling; longer passwords fail at hash time.
+    password: str = Field(max_length=72)
 
 
 class Token(BaseModel):

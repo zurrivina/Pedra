@@ -1,14 +1,25 @@
+from typing import Dict, Union
+from uuid import UUID
+
 from sqlalchemy.orm import Session
-from typing import Union, Dict, Optional
-from uuid import uuid4, UUID
+
 from . import models, schemas
 
 
 def _to_dict(obj: Union[schemas.BaseModel, Dict]) -> Dict:
-    """Convert Pydantic model or dict to dict"""
+    """Convert Pydantic model or dict to dict."""
     if isinstance(obj, dict):
         return obj
     return obj.model_dump()
+
+
+def _create(db: Session, model, data: Dict):
+    """Insert a row from the model's own columns. The caller owns the transaction."""
+    columns = model.__table__.columns.keys()
+    obj = model(**{k: v for k, v in data.items() if k in columns})
+    db.add(obj)
+    db.flush()
+    return obj
 
 
 def get_school_by_id(db: Session, school_id: UUID):
@@ -23,24 +34,8 @@ def get_schools(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.School).offset(skip).limit(limit).all()
 
 
-def create_school(db: Session, school: Union[schemas.School, Dict]):
-    data = _to_dict(school)
-    # Filter out unknown fields
-    valid_fields = {
-        k: v for k, v in data.items() if k in [
-            'id', 
-            'name', 
-            'geometry'
-            ]
-        }
-    # Generate UUID if not provided
-    if not valid_fields.get('id'):
-        valid_fields['id'] = uuid4()
-    db_school = models.School(**valid_fields)
-    db.add(db_school)
-    db.commit()
-    db.refresh(db_school)
-    return db_school
+def create_school(db: Session, school: Union[schemas.SchoolCreate, Dict]):
+    return _create(db, models.School, _to_dict(school))
 
 
 def get_sector_by_id(db: Session, sector_id: UUID):
@@ -48,7 +43,9 @@ def get_sector_by_id(db: Session, sector_id: UUID):
 
 
 def get_sector_by_name(db: Session, name: str, school_id: UUID):
-    return db.query(models.Sector).filter(models.Sector.name == name, models.Sector.school_id == school_id).first()
+    return db.query(models.Sector).filter(
+        models.Sector.name == name, models.Sector.school_id == school_id
+    ).first()
 
 
 def get_sectors_by_school_id(db: Session, school_id: UUID):
@@ -59,26 +56,8 @@ def get_sectors(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.Sector).offset(skip).limit(limit).all()
 
 
-def create_sector(db: Session, sector: Union[schemas.Sector, Dict]):
-    data = _to_dict(sector)
-    # Filter out unknown fields
-    valid_fields = {
-        k: v for k, v in data.items() if k in [
-            'id',
-            'name', 
-            'school_id', 
-            'school_name', 
-            'geometry'
-            ]
-        }
-    # Generate UUID if not provided
-    if not valid_fields.get('id'):
-        valid_fields['id'] = uuid4()
-    db_sector = models.Sector(**valid_fields)
-    db.add(db_sector)
-    db.commit()
-    db.refresh(db_sector)
-    return db_sector
+def create_sector(db: Session, sector: Union[schemas.SectorCreate, Dict]):
+    return _create(db, models.Sector, _to_dict(sector))
 
 
 def get_block_by_id(db: Session, block_id: UUID):
@@ -86,71 +65,27 @@ def get_block_by_id(db: Session, block_id: UUID):
 
 
 def get_block_by_name(db: Session, name: str, sector_id: UUID):
-    return db.query(models.Block).filter(models.Block.name == name, models.Block.sector_id == sector_id).first()
+    return db.query(models.Block).filter(
+        models.Block.name == name, models.Block.sector_id == sector_id
+    ).first()
 
 
 def get_blocks(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.Block).offset(skip).limit(limit).all()
 
 
-def create_block(db: Session, block: Union[schemas.Block, Dict]):
-    data = _to_dict(block)
-    # Filter out unknown fields
-    valid_fields = {
-        k: v for k, v in data.items() if k in [
-            'id',
-            'sector_id',
-            'sector_name',
-            'school_id',
-            'school_name',
-            'name',
-            'model_path',
-            'geometry',
-            'h3_index',
-            'centroid_lat',
-            'centroid_lng'
-        ]
-    }
-    # Generate UUID if not provided
-    if not valid_fields.get('id'):
-        valid_fields['id'] = uuid4()
-    db_block = models.Block(**valid_fields)
-    db.add(db_block)
-    db.commit()
-    db.refresh(db_block)
-    return db_block
+def create_block(db: Session, block: Union[schemas.BlockCreate, Dict]):
+    return _create(db, models.Block, _to_dict(block))
+
+
 def get_route_by_name(db: Session, name: str, block_id: UUID):
-    return db.query(models.Route).filter(models.Route.name == name, models.Route.block_id == block_id).first()
+    return db.query(models.Route).filter(
+        models.Route.name == name, models.Route.block_id == block_id
+    ).first()
 
 
 def create_route(db: Session, route: Union[schemas.Route, Dict]):
-    data = _to_dict(route)
-    # Filter out unknown fields
-    valid_fields = {
-        k: v for k, v in data.items() if k in [
-            'id',
-            'block_id',
-            'block_name',
-            'sector_id',
-            'sector_name',
-            'school_id',
-            'school_name',
-            'name',
-            'grade',
-            'grade_ss',
-            'length',
-            'height',
-            'geometry'
-        ]
-    }
-    # Generate UUID if not provided
-    if not valid_fields.get('id'):
-        valid_fields['id'] = uuid4()
-    db_route = models.Route(**valid_fields)
-    db.add(db_route)
-    db.commit()
-    db.refresh(db_route)
-    return db_route
+    return _create(db, models.Route, _to_dict(route))
 
 
 def get_user_by_username(db: Session, username: str):
@@ -161,16 +96,9 @@ def get_user_by_email(db: Session, email: str):
     return db.query(models.User).filter(models.User.email == email).first()
 
 
-def create_user(db: Session, user: schemas.UserCreate):
-    from app.api.auth import pwd_context
-    hashed_password = pwd_context.hash(user.password)
-    db_user = models.User(
-        id=uuid4(),
-        username=user.username,
-        email=user.email,
-        hashed_password=hashed_password
-    )
-    db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
-    return db_user
+def create_user(db: Session, user: schemas.UserCreate, hashed_password: str):
+    return _create(db, models.User, {
+        "username": user.username,
+        "email": user.email,
+        "hashed_password": hashed_password,
+    })

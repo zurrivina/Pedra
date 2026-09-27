@@ -8,20 +8,22 @@ React + Vite UI for Pedra, consuming backend APIs to list and manage climbing gu
 
 - Node.js 18+ / npm
 - React 18.2.0
-- Vite 4.4.5
-- TypeScript 5.0.2
+- Vite 8.x (vitest + jsdom for tests, ESLint)
+- TypeScript 5.x (strict)
 - react-router-dom 7.13.2
-- Leaflet 1.9.4
-- react-leaflet 4.2.1
+- MapLibre GL 5.x (2D basemap, replaced Leaflet)
+- three.js 0.185 (3D model/route rendering as a MapLibre custom layer)
 
 ## Project Structure
 
 - `src/App.tsx` - router and app layout
-- `src/services/api.ts` - API wrapper functions
+- `src/services/api.ts` - API wrapper functions (raw `fetch()`)
+- `src/services/wkt.ts` - WKT LINESTRINGZ parsing + grade colors
 - `src/hooks/useAuth.ts` - auth hook
 - `src/context/AuthContext.tsx` - auth state provider
 - `src/components/ProtectedRoute.tsx` - auth guard
 - `src/pages/` - list and detail views plus forms
+- `src/pages/BlockViewer.tsx` - 3D viewer (MapLibre + three.js custom layer)
 
 ## Setup and Run
 
@@ -47,6 +49,7 @@ VITE_MAPLIBRE_API_KEY=optional
 - `/schools` - schools list
 - `/sectors` - sectors list
 - `/blocks` - blocks list
+- `/blocks/:blockId/viewer` - 3D viewer (model + route overlays)
 - `/sync` - filesystem sync via `/sync/import`
 - `/create-school`, `/create-sector`, `/create-block` (protected)
 - `/login`, `/register`
@@ -58,15 +61,23 @@ VITE_MAPLIBRE_API_KEY=optional
 - Token stored in localStorage as `pedra_access_token`
 - Protected route component checks auth context
 
-## Build
+## Build, lint and test
 
 ```bash
-npm run build
+npm run build   # tsc --noEmit + vite build
+npm run lint    # eslint --max-warnings 0
+npm run test    # vitest
 ```
 
-## Test
+## 3D viewer notes
 
-```bash
-npx tsc --noEmit
-```
+- The `.glb` loads with `GLTFLoader` plus bundled `DRACOLoader`/`KTX2Loader`
+  (no CDN dependencies). Textures transcode via KTX2 (Basis).
+- Placement uses `maplibregl.MercatorCoordinate` in a three.js custom layer:
+  the model is anchored at ground level, and route vertices are drawn at
+  `altitude - min(route altitudes)` so both share the same plane (the basemap
+  is a flat sea-level surface; absolute GPS heights would float near the
+  horizon and break zooming).
+- Materials are forced to `THREE.DoubleSide`: the placement matrix mirrors
+  (determinant < 0), which inverts winding and would cull front faces.
 

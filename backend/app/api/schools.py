@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
 from .. import crud, schemas
 from ..database import get_db
 from .auth import get_current_user
@@ -10,8 +13,7 @@ router = APIRouter()
 
 @router.get("/schools/", response_model=list[schemas.School])
 def read_schools(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    schools = crud.get_schools(db, skip=skip, limit=limit)
-    return schools
+    return crud.get_schools(db, skip=skip, limit=limit)
 
 
 @router.get("/schools/{school_id}", response_model=schemas.School)
@@ -23,5 +25,15 @@ def read_school(school_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/schools/", response_model=schemas.School)
-def create_school(school: schemas.School, db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
-    return crud.create_school(db=db, school=school)
+def create_school(
+    school: schemas.SchoolCreate,
+    db: Session = Depends(get_db),
+    current_user: schemas.User = Depends(get_current_user),
+):
+    try:
+        db_school = crud.create_school(db=db, school=school)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="School already exists")
+    return db_school

@@ -22,7 +22,7 @@ export default function CreateBlock() {
     setLoading(true)
 
     try {
-      await createBlock({ id, sector_id: sectorId, school_id: schoolId, name, lat: lat ? Number(lat) : undefined, lng: lng ? Number(lng) : undefined, model_path: modelPath || undefined })
+      await createBlock({ id, sector_id: sectorId, school_id: schoolId, name, centroid_lat: lat ? Number(lat) : undefined, centroid_lng: lng ? Number(lng) : undefined, model_path: modelPath || undefined })
       setSuccess('Block created successfully.')
       setTimeout(() => navigate('/blocks'), 1000)
     } catch (err) {
