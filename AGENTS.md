@@ -1,13 +1,13 @@
 # Pedra
 
 > Full-stack platform for interactive 3D climbing guides.
-> Backend: FastAPI + DuckDB + SQLAlchemy │ Frontend: React 18 + Vite 4 + TypeScript 5
+> Backend: FastAPI + DuckDB + SQLAlchemy │ Frontend: React 18 + Vite 8 + TypeScript 5
 
 ## Quick commands
 
 ```bash
-# Backend (run from repo root)
-cd backend && poetry install && poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload
+# Backend (run from repo root; SECRET_KEY is required — app fails fast without it)
+cd backend && poetry install && SECRET_KEY=dev poetry run uvicorn app.main:app --host 0.0.0.0 --port 10000 --reload
 cd backend && poetry run pytest -q          # tests
 
 # Frontend
@@ -16,13 +16,21 @@ cd frontend && npm run build                # tsc --noEmit + vite build
 cd frontend && npm run lint                 # eslint --max-warnings 0
 cd frontend && npm run test                 # vitest
 
+# Makefile shortcuts
+make dev      # both dev servers (backend :10000, frontend :5173)
+make test     # backend + frontend tests
+make lint     # frontend eslint
+
 # Docker
 docker compose up --build -d
 ```
 
+CI runs backend pytest plus frontend lint/test/build on every push/PR
+(`.github/workflows/ci.yml`).
+
 ## Architecture
 
-- **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json
+- **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
 - **`frontend/src/`** – `App.tsx` routes (`/blocks/:blockId/viewer` for 3D), `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `components/ProtectedRoute.tsx`, pages in `pages/`
 - **`frontend/src/pages/BlockViewer.tsx`** – 3D viewer: MapLibre + three.js custom layer, renders `.glb` tiles with route line overlays (WKT LINESTRINGZ)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
@@ -31,9 +39,11 @@ docker compose up --build -d
 ## Key conventions & gotchas
 
 - **DuckDB + SQLAlchemy**: `USE_POSTGRES=false` (default). SQLAlchemy `relationship()` defs are conditionally gated behind `USE_POSTGRES=true` — DuckDB does not support them.
+- **DuckDB access**: connections use `NullPool` and `get_db` holds a process-wide lock for the whole session — DuckDB cannot handle concurrent attaches, so DB sessions are serialized by design.
 - **Geometry**: stored as WKT strings in `geometry` column.
-- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, creates DB entries. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
-- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` hardcoded (`"your-secret-key"`) in `auth.py` – set via env in production.
+- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
+- **Block centroid**: `geo.py` derives it from `metadata.json` (anchor) or the tileset transform (ECEF → WGS84, iterative); there is no `.splat` fallback (`splat_reader.py` was removed as dead code).
+- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development.
 - **Tests**: Backend overrides `DATABASE_URL=duckdb:///:memory:` at module top. Frontend uses vitest + jsdom, setup in `src/test/setup.ts`.
 - **TypeScript strict**: `noUnusedLocals`, `noUnusedParameters` are errors – remove unused imports/vars.
 - **CORS**: allows `localhost:5173/5174` only – add new origins when dev server port changes.
@@ -62,3 +72,11 @@ docker compose up --build -d
 - **three.js** for 3D rendering (custom MapLibre custom layer)
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
+- **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
+- **Loaders**: DRACOLoader + KTX2Loader are bundled from `three/examples` (no CDN)
+- **Altitudes**: the model is anchored at ground (z=0) and route vertices use
+  `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
+  absolute GPS heights (~87 m) would float everything near the horizon and
+  break zooming
+- **Materials**: forced `THREE.DoubleSide` — the placement matrix mirrors
+  (determinant < 0), which inverts winding and would cull front faces
