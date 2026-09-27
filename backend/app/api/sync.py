@@ -1,6 +1,8 @@
 import json
+import logging
 import os
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -10,6 +12,8 @@ from ..database import get_db
 from ..sync_service import FileSyncService
 from .auth import get_current_user
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -18,23 +22,29 @@ UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(ROOT_DIR / "3dmodels"))).resolve
 
 @router.post("/sync/import")
 def import_filesystem_entities(db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
-    """Import filesystem entities from 3dmodels directory structure"""
+    """Import filesystem entities from 3dmodels directory structure."""
     try:
         sync_service = FileSyncService(str(UPLOADS_DIR))
         stats = sync_service.scan_and_sync(db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Sync import failed")
+        raise HTTPException(status_code=500, detail="Sync import failed")
 
-        return {
-            "status": "ok",
-            "uploads_dir": str(UPLOADS_DIR),
-            "imported": stats,
-            "message": f"Successfully imported {stats['schools']} schools, {stats['sectors']} sectors, {stats['blocks']} blocks, and {stats['routes']} routes"
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Sync failed: {str(e)}")
+    return {
+        "status": "ok",
+        "uploads_dir": str(UPLOADS_DIR),
+        "imported": stats,
+        "message": (
+            f"Imported {stats['schools']} new schools, {stats['sectors']} new sectors, "
+            f"{stats['blocks']} new blocks, and {stats['routes']} new routes"
+        ),
+    }
 
 
 @router.get("/blocks/{block_id}/metadata")
-def get_block_metadata(block_id: str, db: Session = Depends(get_db)):
+def get_block_metadata(block_id: UUID, db: Session = Depends(get_db)):
     block = crud.get_block_by_id(db, block_id=block_id)
     if not block:
         raise HTTPException(status_code=404, detail="Block not found")
@@ -48,8 +58,11 @@ def get_block_metadata(block_id: str, db: Session = Depends(get_db)):
         return name.lower().replace(" ", "_")
 
     block_dir = UPLOADS_DIR / name_to_dir(school.name) / name_to_dir(sector.name) / name_to_dir(block.name)
-    metadata_path = block_dir / "metadata.json"
-    if not metadata_path.exists():
+    metadata_path = (block_dir / "metadata.json").resolve()
+
+    # Names are user input (POST /schools etc.): refuse anything that
+    # resolves outside the uploads root instead of reading arbitrary files.
+    if not metadata_path.is_relative_to(UPLOADS_DIR) or not metadata_path.exists():
         raise HTTPException(status_code=404, detail="Block metadata.json not found")
 
     with metadata_path.open("r", encoding="utf-8") as f:

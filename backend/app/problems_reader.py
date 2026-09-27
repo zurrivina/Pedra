@@ -1,6 +1,9 @@
 import json
+import logging
 from pathlib import Path
 from typing import List, Dict
+
+logger = logging.getLogger(__name__)
 
 
 def load_problems(file_path: str) -> List[Dict]:
@@ -19,9 +22,11 @@ def load_problems(file_path: str) -> List[Dict]:
         with open(path) as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError):
+        logger.warning("Could not parse problems file %s; skipping it", path)
         return []
 
     if not isinstance(data, list):
+        logger.warning("Problems file %s does not contain a list; skipping it", path)
         return []
 
     return [_normalize(item) for item in data if isinstance(item, dict)]

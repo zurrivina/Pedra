@@ -1,8 +1,7 @@
+import logging
 import os
 import struct
 import tempfile
-
-os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
 
 from app.splat_reader import read_splat_centroid, _GAUSSIAN_SIZE
 
@@ -43,3 +42,17 @@ def test_read_splat_centroid_empty_file():
         assert read_splat_centroid(path) == (0.0, 0.0, 0.0)
     finally:
         os.unlink(path)
+
+
+def test_truncated_splat_logs_warning(caplog, tmp_path):
+    """Trailing bytes (truncated write) must warn, not read as a valid file."""
+    path = tmp_path / "model.splat"
+    _write_splat(str(path), [(0.0, 0.0, 0.0), (10.0, 20.0, 30.0)])
+    with open(path, "ab") as f:
+        f.write(b"\x01\x02\x03")
+
+    with caplog.at_level(logging.WARNING):
+        cx, cy, cz = read_splat_centroid(path)
+
+    assert (cx, cy, cz) == (5.0, 10.0, 15.0)
+    assert any("trailing" in r.getMessage() for r in caplog.records)

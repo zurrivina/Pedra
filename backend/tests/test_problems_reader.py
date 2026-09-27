@@ -1,8 +1,7 @@
 import json
+import logging
 import os
 import tempfile
-
-os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
 
 from app.problems_reader import load_problems
 
@@ -84,3 +83,26 @@ def test_load_problems_empty_file():
 def test_load_problems_missing_file():
     result = load_problems("/nonexistent/path.json")
     assert result == []
+
+
+def test_malformed_json_logs_warning(caplog, tmp_path):
+    """A malformed problems.json must warn, not vanish silently."""
+    p = tmp_path / "problems.json"
+    p.write_text("{not json")
+
+    with caplog.at_level(logging.WARNING):
+        result = load_problems(str(p))
+
+    assert result == []
+    assert any("problems.json" in r.getMessage() for r in caplog.records)
+
+
+def test_non_list_json_logs_warning(caplog, tmp_path):
+    p = tmp_path / "problems.json"
+    p.write_text('{"not": "a list"}')
+
+    with caplog.at_level(logging.WARNING):
+        result = load_problems(str(p))
+
+    assert result == []
+    assert any(r.levelname == "WARNING" for r in caplog.records)

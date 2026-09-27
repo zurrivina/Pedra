@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pytest
 
-os.environ.setdefault("DATABASE_URL", "duckdb:///:memory:")
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app import models, crud
@@ -66,6 +64,61 @@ def test_sync_idempotent():
 
         assert stats1["routes"] == 1
         assert stats2["routes"] == 0
+
+
+def test_sync_same_route_name_in_different_blocks():
+    """Route identity is (name, block): same name in two blocks must both import."""
+    db = _setup_db()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for block_name in ("block_a", "block_b"):
+            block = Path(tmpdir) / "school" / "sector" / block_name
+            block.mkdir(parents=True)
+            (block / "problems.json").write_text(json.dumps([
+                {"name": "Same Name", "grade": "6a", "height": 4.0, "positions": []}
+            ]))
+
+        stats = FileSyncService(base_path=tmpdir).scan_and_sync(db)
+
+        assert stats["routes"] == 2
+        assert db.query(models.Route).count() == 2
+
+
+def test_sync_stats_count_created_not_visited():
+    """Re-imports report zeros: stats count created entities, not directories."""
+    db = _setup_db()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        block = Path(tmpdir) / "school" / "sector" / "block"
+        block.mkdir(parents=True)
+        (block / "problems.json").write_text(json.dumps([
+            {"name": "R1", "grade": "6a", "height": 4.0, "positions": []}
+        ]))
+
+        service = FileSyncService(base_path=tmpdir)
+        service.scan_and_sync(db)
+        second = service.scan_and_sync(db)
+
+        assert second == {"schools": 0, "sectors": 0, "blocks": 0, "routes": 0}
+
+
+def test_sync_failure_rolls_back_partial_import(monkeypatch):
+    """A failed import must leave nothing behind: no partial commits."""
+    db = _setup_db()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        school_dir = Path(tmpdir) / "school"
+        school_dir.mkdir()
+        (school_dir / "problems.json").write_text(json.dumps([
+            {"name": "R1", "grade": "6a", "height": 4.0, "positions": []}
+        ]))
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(crud, "create_route", boom)
+        with pytest.raises(RuntimeError):
+            FileSyncService(base_path=tmpdir).scan_and_sync(db)
+        db.rollback()
+
+        assert db.query(models.School).count() == 0
 
 
 def test_sync_block_h3_from_splat():

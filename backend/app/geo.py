@@ -1,8 +1,11 @@
 import json
+import logging
 from pathlib import Path
 from typing import Optional, Tuple
 
 from app.splat_reader import read_splat_centroid
+
+logger = logging.getLogger(__name__)
 
 
 def block_geo(block_path: Path) -> Tuple[Optional[float], Optional[float]]:
@@ -20,6 +23,7 @@ def block_geo(block_path: Path) -> Tuple[Optional[float], Optional[float]]:
         try:
             data = json.loads(meta.read_text())
         except (json.JSONDecodeError, OSError):
+            logger.warning("Could not parse %s; falling back to splat centroid", meta)
             data = {}
         lat = data.get("centroid_lat")
         lng = data.get("centroid_lng")
