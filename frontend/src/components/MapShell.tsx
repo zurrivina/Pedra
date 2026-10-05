@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchSchools, fetchSectors, fetchBlocks, type School, type Sector, type Block } from '../services/api'
+import { fetchSchools, fetchSectors, fetchBlocks, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
 import { layerForZoom, ZOOM_BANDS, derivePositions, OSM_STYLE } from '../map/mapData'
+import { useAuth } from '../hooks/useAuth'
+import LoginPanel from './LoginPanel'
+
+type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
 export default function MapShell() {
+  const { isAuthenticated, signOut } = useAuth()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [schools, setSchools] = useState<School[]>([])
@@ -12,6 +17,9 @@ export default function MapShell() {
   const [blocks, setBlocks] = useState<Block[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isMapLoaded, setIsMapLoaded] = useState(false)
+  const [activePanel, setActivePanel] = useState<ActivePanel>(null)
+  const [syncLoading, setSyncLoading] = useState(false)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
 
   const dataRef = useRef<{ schools: School[]; sectors: Sector[]; blocks: Block[] }>({
     schools: [],
@@ -57,6 +65,20 @@ export default function MapShell() {
   const retry = useCallback(() => {
     fetchData()
   }, [fetchData])
+
+  const handleSync = async () => {
+    setSyncLoading(true)
+    setSyncMessage(null)
+    try {
+      const result = await importFromFilesystem()
+      setSyncMessage(`Imported: ${JSON.stringify(result.imported)}`)
+      fetchData()
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Sync failed')
+    } finally {
+      setSyncLoading(false)
+    }
+  }
 
   const initializeLayers = useCallback((map: maplibregl.Map) => {
     // Add sources
@@ -341,7 +363,40 @@ export default function MapShell() {
         </div>
       )}
       {isEmpty && !loadError && (
-        <div className="empty-state">No data — import from 3dmodels/</div>
+        <div className="empty-state">
+          <span>No data — import from 3dmodels/</span>
+          {isAuthenticated && (
+            <button className="sync-button" onClick={handleSync} disabled={syncLoading}>
+              {syncLoading ? 'Syncing...' : 'Sync'}
+            </button>
+          )}
+          {syncMessage && <div className="sync-message">{syncMessage}</div>}
+        </div>
+      )}
+
+      {/* Anonymous: login button on right edge */}
+      {!isAuthenticated && (
+        <button className="login-button" onClick={() => setActivePanel('login')}>
+          Login
+        </button>
+      )}
+
+      {/* Authenticated: admin top bar */}
+      {isAuthenticated && (
+        <div className="admin-bar">
+          <button onClick={() => setActivePanel('create-school')}>Create school</button>
+          <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
+          <button onClick={() => setActivePanel('create-block')}>Create block</button>
+          <button onClick={() => setActivePanel('sync')}>Sync</button>
+          <button className="logout-button" onClick={signOut}>Logout</button>
+        </div>
+      )}
+
+      {/* Overlay panel */}
+      {activePanel === 'login' && (
+        <div className="overlay-panel">
+          <LoginPanel onClose={() => setActivePanel(null)} />
+        </div>
       )}
     </div>
   )

@@ -24,6 +24,9 @@ async function throwApiError(response: Response): Promise<never> {
   const body = await response.json().catch(() => null) as { detail?: string } | null
   if (response.status === 401) {
     localStorage.removeItem('pedra_access_token')
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pedra:unauthorized'))
+    }
   }
   throw new Error(body?.detail ?? response.statusText)
 }
