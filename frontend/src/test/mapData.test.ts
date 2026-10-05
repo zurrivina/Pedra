@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { layerForZoom, derivePositions, ZOOM_BANDS, type Block } from '../map/mapData'
+import { layerForZoom, derivePositions, ZOOM_BANDS } from '../map/mapData'
+import type { Block } from '../services/api'
 
 const block = (over: Partial<Block>): Block => ({
   id: 'b', sector_id: 's1', school_id: 'sc1', name: 'B', ...over,
