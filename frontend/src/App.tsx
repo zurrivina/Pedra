@@ -15,7 +15,7 @@ import CreateBlock from './pages/CreateBlock'
 import Sync from './pages/Sync'
 import Login from './pages/Login'
 import Register from './pages/Register'
-import ExploreMap from './pages/ExploreMap'
+import MapShell from './components/MapShell'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function AuthBanner() {
@@ -49,8 +49,8 @@ function App() {
 
         <main>
           <Routes>
-            <Route path="/" element={<ExploreMap />} />
-            <Route path="/map" element={<ExploreMap />} />
+            <Route path="/" element={<MapShell />} />
+            <Route path="/map" element={<MapShell />} />
             <Route path="/schools" element={<SchoolList />} />
             <Route path="/schools/:schoolId" element={<SchoolDetail />} />
             <Route path="/sectors" element={<SectorList />} />
