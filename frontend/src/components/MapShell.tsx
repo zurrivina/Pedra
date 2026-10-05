@@ -13,6 +13,19 @@ export default function MapShell() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isMapLoaded, setIsMapLoaded] = useState(false)
 
+  const dataRef = useRef<{ schools: School[]; sectors: Sector[]; blocks: Block[] }>({
+    schools: [],
+    sectors: [],
+    blocks: [],
+  })
+  const hasFittedRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  // Effect A: keep dataRef in sync with state (declare FIRST)
+  useEffect(() => {
+    dataRef.current = { schools, sectors, blocks }
+  }, [schools, sectors, blocks])
+
   const fetchData = useCallback(async () => {
     setLoadError(null)
     try {
@@ -21,16 +34,24 @@ export default function MapShell() {
         fetchSectors(),
         fetchBlocks(),
       ])
-      setSchools(schoolsData)
-      setSectors(sectorsData)
-      setBlocks(blocksData)
+      if (mountedRef.current) {
+        setSchools(schoolsData)
+        setSectors(sectorsData)
+        setBlocks(blocksData)
+      }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load data')
+      if (mountedRef.current) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to load data')
+      }
     }
   }, [])
 
   useEffect(() => {
+    mountedRef.current = true
     fetchData()
+    return () => {
+      mountedRef.current = false
+    }
   }, [fetchData])
 
   const retry = useCallback(() => {
@@ -140,10 +161,11 @@ export default function MapShell() {
     map.on('click', 'layer-schools-circle', (e) => {
       const feature = e.features?.[0]
       if (feature?.properties?.id) {
-        const school = schools.find((s) => s.id === feature.properties.id)
-        if (school?.lat != null && school?.lng != null) {
+        const positions = derivePositions(dataRef.current.blocks)
+        const pos = positions.schools.get(feature.properties.id as string)
+        if (pos) {
           map.flyTo({
-            center: [school.lng, school.lat],
+            center: [pos.lng, pos.lat],
             zoom: ZOOM_BANDS.schoolsMax + 1,
           })
         }
@@ -153,10 +175,11 @@ export default function MapShell() {
     map.on('click', 'layer-sectors-circle', (e) => {
       const feature = e.features?.[0]
       if (feature?.properties?.id) {
-        const sector = sectors.find((s) => s.id === feature.properties.id)
-        if (sector?.lat != null && sector?.lng != null) {
+        const positions = derivePositions(dataRef.current.blocks)
+        const pos = positions.sectors.get(feature.properties.id as string)
+        if (pos) {
           map.flyTo({
-            center: [sector.lng, sector.lat],
+            center: [pos.lng, pos.lat],
             zoom: ZOOM_BANDS.sectorsMax + 1,
           })
         }
@@ -186,37 +209,40 @@ export default function MapShell() {
     map.on('mouseleave', 'layer-blocks-circle', () => {
       map.getCanvas().style.cursor = ''
     })
-  }, [schools, sectors])
+  }, [])
 
   const updateLayerData = useCallback((map: maplibregl.Map) => {
-    const positions = derivePositions(blocks)
+    const { schools: currentSchools, sectors: currentSectors, blocks: currentBlocks } = dataRef.current
+    const positions = derivePositions(currentBlocks)
 
     // Build GeoJSON for schools
-    const schoolFeatures = schools.map((school) => {
-      const pos = positions.schools.get(school.id)
-      const lat = pos?.lat ?? school.lat
-      const lng = pos?.lng ?? school.lng
-      return {
-        type: 'Feature' as const,
-        geometry: { type: 'Point' as const, coordinates: [lng ?? 0, lat ?? 0] },
-        properties: { id: school.id, name: school.name },
-      }
-    })
+    const schoolFeatures = currentSchools
+      .map((school) => {
+        const pos = positions.schools.get(school.id)
+        if (!pos) return null
+        return {
+          type: 'Feature' as const,
+          geometry: { type: 'Point' as const, coordinates: [pos.lng, pos.lat] },
+          properties: { id: school.id, name: school.name },
+        }
+      })
+      .filter((f): f is NonNullable<typeof f> => f !== null)
 
     // Build GeoJSON for sectors
-    const sectorFeatures = sectors.map((sector) => {
-      const pos = positions.sectors.get(sector.id)
-      const lat = pos?.lat ?? sector.lat
-      const lng = pos?.lng ?? sector.lng
-      return {
-        type: 'Feature' as const,
-        geometry: { type: 'Point' as const, coordinates: [lng ?? 0, lat ?? 0] },
-        properties: { id: sector.id, name: sector.name },
-      }
-    })
+    const sectorFeatures = currentSectors
+      .map((sector) => {
+        const pos = positions.sectors.get(sector.id)
+        if (!pos) return null
+        return {
+          type: 'Feature' as const,
+          geometry: { type: 'Point' as const, coordinates: [pos.lng, pos.lat] },
+          properties: { id: sector.id, name: sector.name },
+        }
+      })
+      .filter((f): f is NonNullable<typeof f> => f !== null)
 
     // Build GeoJSON for blocks
-    const blockFeatures = blocks
+    const blockFeatures = currentBlocks
       .filter((block) => block.centroid_lat != null && block.centroid_lng != null)
       .map((block) => ({
         type: 'Feature' as const,
@@ -229,7 +255,7 @@ export default function MapShell() {
     ;(map.getSource('src-blocks') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: blockFeatures })
 
     // Fit bounds on first load if we have positioned blocks
-    if (blockFeatures.length > 0) {
+    if (!hasFittedRef.current && blockFeatures.length > 0) {
       const coords = blockFeatures.map((f) => f.geometry.coordinates)
       const minLng = Math.min(...coords.map((c) => c[0]))
       const maxLng = Math.max(...coords.map((c) => c[0]))
@@ -240,8 +266,9 @@ export default function MapShell() {
         [maxLng, maxLat]
       )
       map.fitBounds(bounds, { padding: 50, duration: 0 })
+      hasFittedRef.current = true
     }
-  }, [schools, sectors, blocks])
+  }, [])
 
   const updateLayerVisibilities = useCallback((map: maplibregl.Map) => {
     const zoom = map.getZoom()
@@ -263,7 +290,7 @@ export default function MapShell() {
     }
   }, [])
 
-  // Initialize map
+  // Initialize map (deps [])
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
 
@@ -272,7 +299,6 @@ export default function MapShell() {
       style: OSM_STYLE,
       center: [-3.7, 40.4],
       zoom: 5,
-      attributionControl: false,
     })
 
     mapRef.current = map
@@ -295,7 +321,7 @@ export default function MapShell() {
     }
   }, [initializeLayers, updateLayerData, updateLayerVisibilities])
 
-  // Update layer data when schools/sectors/blocks change
+  // Data-push effect (declare LAST)
   useEffect(() => {
     if (mapRef.current && isMapLoaded) {
       updateLayerData(mapRef.current)
