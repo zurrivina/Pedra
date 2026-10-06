@@ -5,7 +5,7 @@ import { register } from '../services/api'
 type Mode = 'login' | 'register'
 
 export default function LoginPanel({ onClose }: { onClose: () => void }) {
-  const { signIn, error: authError } = useAuth()
+  const { signIn } = useAuth()
   const [mode, setMode] = useState<Mode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -59,8 +59,6 @@ export default function LoginPanel({ onClose }: { onClose: () => void }) {
     setPassword('')
   }
 
-  const currentError = authError ?? error
-
   if (mode === 'login') {
     return (
       <div className="login-panel">
@@ -92,7 +90,7 @@ export default function LoginPanel({ onClose }: { onClose: () => void }) {
           </button>
         </form>
         {message && <div className="success">{message}</div>}
-        {currentError && <div className="error">{currentError}</div>}
+        {error && <div className="error">{error}</div>}
         <button type="button" className="mode-toggle" onClick={toggleMode}>
           Register
         </button>
@@ -140,7 +138,7 @@ export default function LoginPanel({ onClose }: { onClose: () => void }) {
         </button>
       </form>
       {message && <div className="success">{message}</div>}
-      {currentError && <div className="error">{currentError}</div>}
+      {error && <div className="error">{error}</div>}
       <button type="button" className="mode-toggle" onClick={toggleMode}>
         Back to login
       </button>
