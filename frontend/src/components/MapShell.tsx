@@ -5,6 +5,9 @@ import { fetchSchools, fetchSectors, fetchBlocks, type School, type Sector, type
 import { layerForZoom, ZOOM_BANDS, derivePositions, OSM_STYLE } from '../map/mapData'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
+import SchoolPanel from './SchoolPanel'
+import SectorPanel from './SectorPanel'
+import BlockPanel from './BlockPanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
@@ -20,6 +23,13 @@ export default function MapShell() {
   const [activePanel, setActivePanel] = useState<ActivePanel>(null)
   const [syncLoading, setSyncLoading] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
+
+  type SelectedEntity =
+    | { kind: 'school'; school: School }
+    | { kind: 'sector'; sector: Sector }
+    | { kind: 'block'; block: Block }
+    | null
+  const [selected, setSelected] = useState<SelectedEntity>(null)
 
   const dataRef = useRef<{ schools: School[]; sectors: Sector[]; blocks: Block[] }>({
     schools: [],
@@ -183,13 +193,17 @@ export default function MapShell() {
     map.on('click', 'layer-schools-circle', (e) => {
       const feature = e.features?.[0]
       if (feature?.properties?.id) {
-        const positions = derivePositions(dataRef.current.blocks)
-        const pos = positions.schools.get(feature.properties.id as string)
-        if (pos) {
-          map.flyTo({
-            center: [pos.lng, pos.lat],
-            zoom: ZOOM_BANDS.schoolsMax + 1,
-          })
+        const school = dataRef.current.schools.find((s) => s.id === feature.properties.id)
+        if (school) {
+          const positions = derivePositions(dataRef.current.blocks)
+          const pos = positions.schools.get(school.id)
+          if (pos) {
+            map.flyTo({
+              center: [pos.lng, pos.lat],
+              zoom: ZOOM_BANDS.schoolsMax + 1,
+            })
+          }
+          setSelected({ kind: 'school', school })
         }
       }
     })
@@ -197,19 +211,29 @@ export default function MapShell() {
     map.on('click', 'layer-sectors-circle', (e) => {
       const feature = e.features?.[0]
       if (feature?.properties?.id) {
-        const positions = derivePositions(dataRef.current.blocks)
-        const pos = positions.sectors.get(feature.properties.id as string)
-        if (pos) {
-          map.flyTo({
-            center: [pos.lng, pos.lat],
-            zoom: ZOOM_BANDS.sectorsMax + 1,
-          })
+        const sector = dataRef.current.sectors.find((s) => s.id === feature.properties.id)
+        if (sector) {
+          const positions = derivePositions(dataRef.current.blocks)
+          const pos = positions.sectors.get(sector.id)
+          if (pos) {
+            map.flyTo({
+              center: [pos.lng, pos.lat],
+              zoom: ZOOM_BANDS.sectorsMax + 1,
+            })
+          }
+          setSelected({ kind: 'sector', sector })
         }
       }
     })
 
-    map.on('click', 'layer-blocks-circle', () => {
-      // No-op placeholder — task 5 wires block navigation
+    map.on('click', 'layer-blocks-circle', (e) => {
+      const feature = e.features?.[0]
+      if (feature?.properties?.id) {
+        const block = dataRef.current.blocks.find((b) => b.id === feature.properties.id)
+        if (block) {
+          setSelected({ kind: 'block', block })
+        }
+      }
     })
 
     // Change cursor on hover
@@ -353,6 +377,28 @@ export default function MapShell() {
 
   const isEmpty = schools.length === 0 && sectors.length === 0 && blocks.length === 0 && !loadError
 
+  const handlePickSector = useCallback((sector: Sector) => {
+    const positions = derivePositions(blocks)
+    const pos = positions.sectors.get(sector.id)
+    if (pos && mapRef.current) {
+      mapRef.current.flyTo({
+        center: [pos.lng, pos.lat],
+        zoom: ZOOM_BANDS.sectorsMax + 1,
+      })
+    }
+    setSelected({ kind: 'sector', sector })
+  }, [blocks])
+
+  const handlePickBlock = useCallback((block: Block) => {
+    if (mapRef.current && block.centroid_lng != null && block.centroid_lat != null) {
+      mapRef.current.flyTo({
+        center: [block.centroid_lng, block.centroid_lat],
+        zoom: ZOOM_BANDS.sectorsMax + 1,
+      })
+    }
+    setSelected({ kind: 'block', block })
+  }, [])
+
   return (
     <div className="map-shell">
       <div ref={mapContainerRef} className="map-container" />
@@ -396,6 +442,21 @@ export default function MapShell() {
       {activePanel === 'login' && (
         <div className="overlay-panel">
           <LoginPanel onClose={() => setActivePanel(null)} />
+        </div>
+      )}
+
+      {/* Detail panels */}
+      {selected && (
+        <div className="detail-panel-overlay">
+          {selected.kind === 'school' && (
+            <SchoolPanel school={selected.school} sectors={sectors} onPickSector={handlePickSector} />
+          )}
+          {selected.kind === 'sector' && (
+            <SectorPanel sector={selected.sector} blocks={blocks} onPickBlock={handlePickBlock} />
+          )}
+          {selected.kind === 'block' && (
+            <BlockPanel block={selected.block} onClose={() => setSelected(null)} />
+          )}
         </div>
       )}
     </div>
