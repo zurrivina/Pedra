@@ -35,12 +35,6 @@ export async function fetchSchools(): Promise<School[]> {
   return response.json()
 }
 
-export async function fetchSchoolById(id: string): Promise<School> {
-  const response = await fetch(`${baseUrl}/schools/${encodeURIComponent(id)}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
 export type Sector = {
   id: string
   school_id: string
@@ -80,12 +74,6 @@ export async function fetchSectors(schoolId?: string): Promise<Sector[]> {
   const params = new URLSearchParams()
   if (schoolId) params.append('school_id', schoolId)
   const response = await fetch(`${baseUrl}/sectors/?${params}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function fetchSectorById(id: string): Promise<Sector> {
-  const response = await fetch(`${baseUrl}/sectors/${encodeURIComponent(id)}`)
   if (!response.ok) await throwApiError(response)
   return response.json()
 }
@@ -164,12 +152,6 @@ export async function register(username: string, email: string, password: string
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, email, password }),
   })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function fetchBlockMetadata(id: string): Promise<Record<string, unknown>> {
-  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(id)}/metadata`)
   if (!response.ok) await throwApiError(response)
   return response.json()
 }
