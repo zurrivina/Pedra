@@ -8,6 +8,10 @@ import LoginPanel from './LoginPanel'
 import SchoolPanel from './SchoolPanel'
 import SectorPanel from './SectorPanel'
 import BlockPanel from './BlockPanel'
+import CreateSchoolPanel from './CreateSchoolPanel'
+import CreateSectorPanel from './CreateSectorPanel'
+import CreateBlockPanel from './CreateBlockPanel'
+import SyncPanel from './SyncPanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
@@ -442,6 +446,26 @@ export default function MapShell() {
       {activePanel === 'login' && (
         <div className="overlay-panel">
           <LoginPanel onClose={() => setActivePanel(null)} />
+        </div>
+      )}
+      {activePanel === 'create-school' && (
+        <div className="overlay-panel">
+          <CreateSchoolPanel onClose={() => setActivePanel(null)} />
+        </div>
+      )}
+      {activePanel === 'create-sector' && (
+        <div className="overlay-panel">
+          <CreateSectorPanel onClose={() => setActivePanel(null)} />
+        </div>
+      )}
+      {activePanel === 'create-block' && (
+        <div className="overlay-panel">
+          <CreateBlockPanel onClose={() => setActivePanel(null)} />
+        </div>
+      )}
+      {activePanel === 'sync' && (
+        <div className="overlay-panel">
+          <SyncPanel onClose={() => setActivePanel(null)} />
         </div>
       )}
 
