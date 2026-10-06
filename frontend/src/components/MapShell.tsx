@@ -42,11 +42,17 @@ export default function MapShell() {
   })
   const hasFittedRef = useRef(false)
   const mountedRef = useRef(true)
+  const prevPanelRef = useRef<ActivePanel>(null)
 
   // Effect A: keep dataRef in sync with state (declare FIRST)
   useEffect(() => {
     dataRef.current = { schools, sectors, blocks }
   }, [schools, sectors, blocks])
+
+  // Fix 1: close admin panels on auth demotion (logout or 401)
+  useEffect(() => {
+    if (!isAuthenticated) setActivePanel(null)
+  }, [isAuthenticated])
 
   const fetchData = useCallback(async () => {
     setLoadError(null)
@@ -79,6 +85,13 @@ export default function MapShell() {
   const retry = useCallback(() => {
     fetchData()
   }, [fetchData])
+
+  // Fix 2: refetch map data when create/sync panels close
+  useEffect(() => {
+    const prev = prevPanelRef.current
+    prevPanelRef.current = activePanel
+    if (prev !== null && prev !== 'login' && activePanel === null) fetchData()
+  }, [activePanel, fetchData])
 
   const handleSync = async () => {
     setSyncLoading(true)
