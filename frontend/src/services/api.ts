@@ -1,8 +1,6 @@
 export type School = {
   id: string
   name: string
-  lat?: number | null
-  lng?: number | null
   geometry?: string | null
   created_at?: string
 }
@@ -48,8 +46,6 @@ export type Sector = {
   school_id: string
   name: string
   school_name?: string
-  lat?: number | null
-  lng?: number | null
   geometry?: string | null
   created_at?: string
 }

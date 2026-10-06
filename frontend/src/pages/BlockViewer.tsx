@@ -182,7 +182,7 @@ export default function BlockViewer() {
   return (
     <div>
       <h2>3D Viewer: {block.name}</h2>
-      <Link to={`/blocks/${encodeURIComponent(block.id!)}`}>← Back to block</Link>
+      <Link to="/">← Back to map</Link>
       {hasLocation ? (
         <div ref={mapContainer} style={{ height: 'calc(100vh - 120px)', width: '100%' }} />
       ) : (

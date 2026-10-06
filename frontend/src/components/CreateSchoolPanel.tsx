@@ -4,8 +4,6 @@ import { createSchool } from '../services/api'
 export default function CreateSchoolPanel({ onClose }: { onClose: () => void }) {
   const [id, setId] = useState('')
   const [name, setName] = useState('')
-  const [lat, setLat] = useState('')
-  const [lng, setLng] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -17,7 +15,7 @@ export default function CreateSchoolPanel({ onClose }: { onClose: () => void }) 
     setLoading(true)
 
     try {
-      await createSchool({ id, name, lat: lat ? Number(lat) : undefined, lng: lng ? Number(lng) : undefined })
+      await createSchool({ id, name })
       setSuccess('School created successfully.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create school')
@@ -45,18 +43,6 @@ export default function CreateSchoolPanel({ onClose }: { onClose: () => void }) 
           <label>
             Name
             <input required value={name} onChange={(e) => setName(e.target.value)} disabled={loading} />
-          </label>
-        </div>
-        <div>
-          <label>
-            Lat
-            <input value={lat} onChange={(e) => setLat(e.target.value)} disabled={loading} />
-          </label>
-        </div>
-        <div>
-          <label>
-            Lng
-            <input value={lng} onChange={(e) => setLng(e.target.value)} disabled={loading} />
           </label>
         </div>
         <button type="submit" disabled={loading}>
