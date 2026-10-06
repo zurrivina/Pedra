@@ -8,7 +8,7 @@ export default function SectorPanel({ sector, blocks, onPickBlock }: { sector: S
       <div className="detail-panel-header">
         <h3>{sector.name}</h3>
       </div>
-      <div className="detail-panel-meta">School: {sector.school_id}</div>
+      <div className="detail-panel-meta">School: {sector.school_name ?? sector.school_id}</div>
       <ul className="detail-panel-list">
         {sectorBlocks.map((block) => (
           <li key={block.id}>

@@ -44,12 +44,14 @@ describe('BlockPanel Component', () => {
     )
   }
 
-  it('should render block fields: name, sector_name, school_name', () => {
+  it('should render block fields: name, sector_name, school_name', async () => {
     renderPanel()
 
-    expect(screen.getByText('Test Block')).toBeInTheDocument()
-    expect(screen.getByText(/sector: test sector/i)).toBeInTheDocument()
-    expect(screen.getByText(/school: test school/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText('Test Block')).toBeInTheDocument()
+      expect(screen.getByText(/sector: test sector/i)).toBeInTheDocument()
+      expect(screen.getByText(/school: test school/i)).toBeInTheDocument()
+    })
   })
 
   it('should render routes list with name and grade', async () => {
