@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchSchools, fetchSectors, fetchBlocks, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
-import { layerForZoom, ZOOM_BANDS, derivePositions, OSM_STYLE } from '../map/mapData'
+import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
+import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, FLY_Z, type MapCell, type EntityRef, type Names } from '../map/mapData'
+import { createModelLayer } from '../map/modelLayer'
+import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
 import SchoolPanel from './SchoolPanel'
@@ -12,13 +14,17 @@ import CreateSchoolPanel from './CreateSchoolPanel'
 import CreateSectorPanel from './CreateSectorPanel'
 import CreateBlockPanel from './CreateBlockPanel'
 import SyncPanel from './SyncPanel'
+import HexelMenu from './HexelMenu'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
+
+const HIT_PX = 24
 
 export default function MapShell() {
   const { isAuthenticated, signOut } = useAuth()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const modelLayerRef = useRef<ReturnType<typeof createModelLayer> | null>(null)
   const [schools, setSchools] = useState<School[]>([])
   const [sectors, setSectors] = useState<Sector[]>([])
   const [blocks, setBlocks] = useState<Block[]>([])
@@ -35,6 +41,11 @@ export default function MapShell() {
     | null
   const [selected, setSelected] = useState<SelectedEntity>(null)
 
+  const [menu, setMenu] = useState<{ x: number; y: number; cell: MapCell } | null>(null)
+  const [loadedBlock, setLoadedBlock] = useState<Block | null>(null)
+  const [modelError, setModelError] = useState<string | null>(null)
+
+  const resRef = useRef<number | null>(null)
   const dataRef = useRef<{ schools: School[]; sectors: Sector[]; blocks: Block[] }>({
     schools: [],
     sectors: [],
@@ -43,16 +54,6 @@ export default function MapShell() {
   const hasFittedRef = useRef(false)
   const mountedRef = useRef(true)
   const prevPanelRef = useRef<ActivePanel>(null)
-
-  // Effect A: keep dataRef in sync with state (declare FIRST)
-  useEffect(() => {
-    dataRef.current = { schools, sectors, blocks }
-  }, [schools, sectors, blocks])
-
-  // Fix 1: close admin panels on auth demotion (logout or 401)
-  useEffect(() => {
-    if (!isAuthenticated) setActivePanel(null)
-  }, [isAuthenticated])
 
   const fetchData = useCallback(async () => {
     setLoadError(null)
@@ -74,6 +75,25 @@ export default function MapShell() {
     }
   }, [])
 
+  const names = useMemo<Names>(() => ({
+    sectors: Object.fromEntries(sectors.map((s) => [s.id, s.name])),
+    schools: Object.fromEntries(schools.map((s) => [s.id, s.name])),
+  }), [sectors, schools])
+
+  useEffect(() => {
+    dataRef.current = { schools, sectors, blocks }
+  }, [schools, sectors, blocks])
+
+  useEffect(() => {
+    if (!isAuthenticated) setActivePanel(null)
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    const prev = prevPanelRef.current
+    prevPanelRef.current = activePanel
+    if (prev !== null && prev !== 'login' && activePanel === null) fetchData()
+  }, [activePanel, fetchData])
+
   useEffect(() => {
     mountedRef.current = true
     fetchData()
@@ -85,13 +105,6 @@ export default function MapShell() {
   const retry = useCallback(() => {
     fetchData()
   }, [fetchData])
-
-  // Fix 2: refetch map data when create/sync panels close
-  useEffect(() => {
-    const prev = prevPanelRef.current
-    prevPanelRef.current = activePanel
-    if (prev !== null && prev !== 'login' && activePanel === null) fetchData()
-  }, [activePanel, fetchData])
 
   const handleSync = async () => {
     setSyncLoading(true)
@@ -107,97 +120,45 @@ export default function MapShell() {
     }
   }
 
+  const rebuildHexelLayer = useCallback((map: maplibregl.Map, res: number) => {
+    const cells = groupCells(dataRef.current.blocks, res, names)
+    const source = map.getSource('hexel-source') as GeoJSONSource | undefined
+    if (source) {
+      source.setData(cellsToGeoJSON(cells))
+    }
+  }, [names])
+
   const initializeLayers = useCallback((map: maplibregl.Map) => {
-    // Add sources
-    map.addSource('src-schools', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-    map.addSource('src-sectors', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-    map.addSource('src-blocks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    map.addSource('hexel-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
 
-    // School layers
     map.addLayer({
-      id: 'layer-schools-circle',
-      type: 'circle',
-      source: 'src-schools',
+      id: 'hexel-fill',
+      type: 'fill',
+      source: 'hexel-source',
       paint: {
-        'circle-radius': 8,
-        'circle-color': '#3b82f6',
-        'circle-stroke-width': 2,
-        'circle-stroke-color': '#ffffff',
-      },
-      layout: { visibility: 'none' },
-    })
-    map.addLayer({
-      id: 'layer-schools-label',
-      type: 'symbol',
-      source: 'src-schools',
-      layout: {
-        'text-field': ['get', 'name'],
-        'text-size': 12,
-        'text-offset': [0, 1.5],
-        'text-anchor': 'top',
-        visibility: 'none',
-      },
-      paint: {
-        'text-color': '#1f2937',
-        'text-halo-color': '#ffffff',
-        'text-halo-width': 1,
+        'fill-color': ['match', ['get', 'kind'], 'block', '#f59e0b', 'sector', '#22c55e', '#3b82f6'],
+        'fill-opacity': 0.15,
       },
     })
 
-    // Sector layers
     map.addLayer({
-      id: 'layer-sectors-circle',
-      type: 'circle',
-      source: 'src-sectors',
+      id: 'hexel-line',
+      type: 'line',
+      source: 'hexel-source',
       paint: {
-        'circle-radius': 8,
-        'circle-color': '#22c55e',
-        'circle-stroke-width': 2,
-        'circle-stroke-color': '#ffffff',
-      },
-      layout: { visibility: 'none' },
-    })
-    map.addLayer({
-      id: 'layer-sectors-label',
-      type: 'symbol',
-      source: 'src-sectors',
-      layout: {
-        'text-field': ['get', 'name'],
-        'text-size': 12,
-        'text-offset': [0, 1.5],
-        'text-anchor': 'top',
-        visibility: 'none',
-      },
-      paint: {
-        'text-color': '#1f2937',
-        'text-halo-color': '#ffffff',
-        'text-halo-width': 1,
+        'line-color': ['match', ['get', 'kind'], 'block', '#f59e0b', 'sector', '#22c55e', '#3b82f6'],
+        'line-width': 1.5,
       },
     })
 
-    // Block layers
     map.addLayer({
-      id: 'layer-blocks-circle',
-      type: 'circle',
-      source: 'src-blocks',
-      paint: {
-        'circle-radius': 6,
-        'circle-color': '#f59e0b',
-        'circle-stroke-width': 2,
-        'circle-stroke-color': '#ffffff',
-      },
-      layout: { visibility: 'none' },
-    })
-    map.addLayer({
-      id: 'layer-blocks-label',
+      id: 'hexel-label',
       type: 'symbol',
-      source: 'src-blocks',
+      source: 'hexel-source',
       layout: {
-        'text-field': ['get', 'name'],
+        'text-field': ['get', 'label'],
         'text-size': 11,
-        'text-offset': [0, 1.2],
-        'text-anchor': 'top',
-        visibility: 'none',
+        'text-anchor': 'center',
       },
       paint: {
         'text-color': '#1f2937',
@@ -206,120 +167,27 @@ export default function MapShell() {
       },
     })
 
-    // Click handlers
-    map.on('click', 'layer-schools-circle', (e) => {
-      const feature = e.features?.[0]
-      if (feature?.properties?.id) {
-        const school = dataRef.current.schools.find((s) => s.id === feature.properties.id)
-        if (school) {
-          const positions = derivePositions(dataRef.current.blocks)
-          const pos = positions.schools.get(school.id)
-          if (pos) {
-            map.flyTo({
-              center: [pos.lng, pos.lat],
-              zoom: ZOOM_BANDS.schoolsMax + 1,
-            })
-          }
-          setSelected({ kind: 'school', school })
-        }
-      }
-    })
-
-    map.on('click', 'layer-sectors-circle', (e) => {
-      const feature = e.features?.[0]
-      if (feature?.properties?.id) {
-        const sector = dataRef.current.sectors.find((s) => s.id === feature.properties.id)
-        if (sector) {
-          const positions = derivePositions(dataRef.current.blocks)
-          const pos = positions.sectors.get(sector.id)
-          if (pos) {
-            map.flyTo({
-              center: [pos.lng, pos.lat],
-              zoom: ZOOM_BANDS.sectorsMax + 1,
-            })
-          }
-          setSelected({ kind: 'sector', sector })
-        }
-      }
-    })
-
-    map.on('click', 'layer-blocks-circle', (e) => {
-      const feature = e.features?.[0]
-      if (feature?.properties?.id) {
-        const block = dataRef.current.blocks.find((b) => b.id === feature.properties.id)
-        if (block) {
-          setSelected({ kind: 'block', block })
-        }
-      }
-    })
-
-    // Change cursor on hover
-    map.on('mouseenter', 'layer-schools-circle', () => {
-      map.getCanvas().style.cursor = 'pointer'
-    })
-    map.on('mouseleave', 'layer-schools-circle', () => {
-      map.getCanvas().style.cursor = ''
-    })
-    map.on('mouseenter', 'layer-sectors-circle', () => {
-      map.getCanvas().style.cursor = 'pointer'
-    })
-    map.on('mouseleave', 'layer-sectors-circle', () => {
-      map.getCanvas().style.cursor = ''
-    })
-    map.on('mouseenter', 'layer-blocks-circle', () => {
-      map.getCanvas().style.cursor = 'pointer'
-    })
-    map.on('mouseleave', 'layer-blocks-circle', () => {
-      map.getCanvas().style.cursor = ''
-    })
+    const modelLayer = createModelLayer(map)
+    modelLayerRef.current = modelLayer
+    map.addLayer(modelLayer.layer)
+    map.triggerRepaint()
   }, [])
 
-  const updateLayerData = useCallback((map: maplibregl.Map) => {
-    const { schools: currentSchools, sectors: currentSectors, blocks: currentBlocks } = dataRef.current
-    const positions = derivePositions(currentBlocks)
+  const handleMapLoad = useCallback((map: maplibregl.Map) => {
+    setIsMapLoaded(true)
+    initializeLayers(map)
 
-    // Build GeoJSON for schools
-    const schoolFeatures = currentSchools
-      .map((school) => {
-        const pos = positions.schools.get(school.id)
-        if (!pos) return null
-        return {
-          type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [pos.lng, pos.lat] },
-          properties: { id: school.id, name: school.name },
-        }
-      })
-      .filter((f): f is NonNullable<typeof f> => f !== null)
+    const res = resForZoom(map.getZoom(), map.getCenter().lat)
+    resRef.current = res
+    rebuildHexelLayer(map, res)
 
-    // Build GeoJSON for sectors
-    const sectorFeatures = currentSectors
-      .map((sector) => {
-        const pos = positions.sectors.get(sector.id)
-        if (!pos) return null
-        return {
-          type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [pos.lng, pos.lat] },
-          properties: { id: sector.id, name: sector.name },
-        }
-      })
-      .filter((f): f is NonNullable<typeof f> => f !== null)
-
-    // Build GeoJSON for blocks
+    const { blocks: currentBlocks } = dataRef.current
     const blockFeatures = currentBlocks
       .filter((block) => block.centroid_lat != null && block.centroid_lng != null)
-      .map((block) => ({
-        type: 'Feature' as const,
-        geometry: { type: 'Point' as const, coordinates: [block.centroid_lng!, block.centroid_lat!] },
-        properties: { id: block.id, name: block.name },
-      }))
+      .map((block) => [block.centroid_lng!, block.centroid_lat!])
 
-    ;(map.getSource('src-schools') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: schoolFeatures })
-    ;(map.getSource('src-sectors') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: sectorFeatures })
-    ;(map.getSource('src-blocks') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: blockFeatures })
-
-    // Fit bounds on first load if we have positioned blocks
     if (!hasFittedRef.current && blockFeatures.length > 0) {
-      const coords = blockFeatures.map((f) => f.geometry.coordinates)
+      const coords = blockFeatures
       const minLng = Math.min(...coords.map((c) => c[0]))
       const maxLng = Math.max(...coords.map((c) => c[0]))
       const minLat = Math.min(...coords.map((c) => c[1]))
@@ -331,76 +199,156 @@ export default function MapShell() {
       map.fitBounds(bounds, { padding: 50, duration: 0 })
       hasFittedRef.current = true
     }
-  }, [])
+  }, [initializeLayers, rebuildHexelLayer])
 
-  const updateLayerVisibilities = useCallback((map: maplibregl.Map) => {
-    const zoom = map.getZoom()
-    const band = layerForZoom(zoom)
+  const handleZoomMove = useCallback((map: maplibregl.Map) => {
+    const res = resForZoom(map.getZoom(), map.getCenter().lat)
+    if (res !== resRef.current) {
+      resRef.current = res
+      rebuildHexelLayer(map, res)
+    }
+  }, [rebuildHexelLayer])
 
-    const visibilities: Record<string, 'visible' | 'none'> = {
-      'layer-schools-circle': band === 'schools' ? 'visible' : 'none',
-      'layer-schools-label': band === 'schools' ? 'visible' : 'none',
-      'layer-sectors-circle': band === 'sectors' ? 'visible' : 'none',
-      'layer-sectors-label': band === 'sectors' ? 'visible' : 'none',
-      'layer-blocks-circle': band === 'blocks' ? 'visible' : 'none',
-      'layer-blocks-label': band === 'blocks' ? 'visible' : 'none',
+  const handleClick = useCallback((e: maplibregl.MapMouseEvent) => {
+    if (!mapRef.current) return
+    const map = mapRef.current
+
+    const res = resRef.current ?? 15
+    const cellH3 = latLngToCell(e.lngLat.lat, e.lngLat.lng, res)
+    const cells = groupCells(dataRef.current.blocks, res, names)
+    const cell = cells.find((c) => c.h3 === cellH3)
+
+    if (cell && cell.entities.length > 0) {
+      setMenu({ x: e.point.x, y: e.point.y, cell })
+      return
     }
 
-    for (const [layerId, visibility] of Object.entries(visibilities)) {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, 'visibility', visibility)
+    if (resBand(res) === 'blocks') {
+      const blocksWithCentroid = dataRef.current.blocks.filter(
+        (b) => b.centroid_lat != null && b.centroid_lng != null
+      )
+      let nearest: { block: Block; dist: number } | null = null
+      for (const block of blocksWithCentroid) {
+        const p = map.project([block.centroid_lng!, block.centroid_lat!])
+        const dist = Math.hypot(p.x - e.point.x, p.y - e.point.y)
+        if (!nearest || dist < nearest.dist) {
+          nearest = { block, dist }
+        }
+      }
+      if (nearest && nearest.dist <= HIT_PX) {
+        const matchCell = cells.find((c) =>
+          c.entities.some((ent) => ent.kind === 'block' && ent.id === nearest!.block.id)
+        )
+        if (matchCell) {
+          setMenu({ x: e.point.x, y: e.point.y, cell: matchCell })
+          return
+        }
       }
     }
+    setMenu(null)
+  }, [names])
+
+  const handleMoveStart = useCallback(() => {
+    setMenu(null)
   }, [])
 
-  // Initialize map (deps [])
+  const onZoomTo = useCallback((entity: EntityRef) => {
+    if (!mapRef.current) return
+    mapRef.current.flyTo({
+      center: [entity.lng, entity.lat],
+      zoom: FLY_Z[entity.kind],
+    })
+    setMenu(null)
+  }, [])
+
+  const onLoadModel = useCallback(async (block: Block) => {
+    setModelError(null)
+    try {
+      const routes = await fetchBlockRoutes(block.id)
+      await modelLayerRef.current?.load({ block, routes })
+      setLoadedBlock(block)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load model'
+      setModelError(msg)
+      setLoadedBlock(null)
+    }
+  }, [])
+
+  const onDetail = useCallback((block: Block) => {
+    setSelected({ kind: 'block', block })
+    setMenu(null)
+  }, [])
+
+  const onCloseMenu = useCallback(() => {
+    setMenu(null)
+  }, [])
+
+  const handleUnloadModel = useCallback(() => {
+    modelLayerRef.current?.clear()
+    setLoadedBlock(null)
+    setModelError(null)
+  }, [])
+
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: OSM_STYLE,
+      style: TERRAIN_STYLE,
       center: [-3.7, 40.4],
       zoom: 5,
+      pitch: 70,
+      maxPitch: 85,
     })
 
     mapRef.current = map
 
-    map.on('load', () => {
-      setIsMapLoaded(true)
-      initializeLayers(map)
-      updateLayerData(map)
-      updateLayerVisibilities(map)
-    })
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
 
-    map.on('zoomend', () => {
-      updateLayerVisibilities(map)
-    })
+    map.on('load', () => handleMapLoad(map))
+    map.on('zoomend', () => handleZoomMove(map))
+    map.on('moveend', () => handleZoomMove(map))
+    map.on('click', handleClick)
+    map.on('movestart', handleMoveStart)
 
     return () => {
+      map.off('load', () => handleMapLoad(map))
+      map.off('zoomend', () => handleZoomMove(map))
+      map.off('moveend', () => handleZoomMove(map))
+      map.off('click', handleClick)
+      map.off('movestart', handleMoveStart)
+      modelLayerRef.current?.clear()
       map.remove()
       mapRef.current = null
       setIsMapLoaded(false)
     }
-  }, [initializeLayers, updateLayerData, updateLayerVisibilities])
+  }, [handleMapLoad, handleZoomMove, handleClick, handleMoveStart])
 
-  // Data-push effect (declare LAST)
   useEffect(() => {
     if (mapRef.current && isMapLoaded) {
-      updateLayerData(mapRef.current)
-      updateLayerVisibilities(mapRef.current)
+      const res = resForZoom(mapRef.current.getZoom(), mapRef.current.getCenter().lat)
+      if (res !== resRef.current) {
+        resRef.current = res
+        rebuildHexelLayer(mapRef.current, res)
+      } else {
+        rebuildHexelLayer(mapRef.current, res)
+      }
     }
-  }, [schools, sectors, blocks, isMapLoaded, updateLayerData, updateLayerVisibilities])
+  }, [schools, sectors, blocks, isMapLoaded, rebuildHexelLayer])
 
   const isEmpty = schools.length === 0 && sectors.length === 0 && blocks.length === 0 && !loadError
 
   const handlePickSector = useCallback((sector: Sector) => {
-    const positions = derivePositions(blocks)
-    const pos = positions.sectors.get(sector.id)
-    if (pos && mapRef.current) {
+    const sectorBlocks = blocks.filter((b) => b.sector_id === sector.id)
+    const validBlocks = sectorBlocks.filter((b) => b.centroid_lat != null && b.centroid_lng != null)
+    if (validBlocks.length > 0 && mapRef.current) {
+      const latSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lat ?? 0), 0)
+      const lngSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lng ?? 0), 0)
+      const lat = latSum / validBlocks.length
+      const lng = lngSum / validBlocks.length
       mapRef.current.flyTo({
-        center: [pos.lng, pos.lat],
-        zoom: ZOOM_BANDS.sectorsMax + 1,
+        center: [lng, lat],
+        zoom: FLY_Z.sector,
       })
     }
     setSelected({ kind: 'sector', sector })
@@ -410,7 +358,7 @@ export default function MapShell() {
     if (mapRef.current && block.centroid_lng != null && block.centroid_lat != null) {
       mapRef.current.flyTo({
         center: [block.centroid_lng, block.centroid_lat],
-        zoom: ZOOM_BANDS.sectorsMax + 1,
+        zoom: FLY_Z.block,
       })
     }
     setSelected({ kind: 'block', block })
@@ -437,14 +385,12 @@ export default function MapShell() {
         </div>
       )}
 
-      {/* Anonymous: login button on right edge */}
       {!isAuthenticated && (
         <button className="login-button" onClick={() => setActivePanel('login')}>
           Login
         </button>
       )}
 
-      {/* Authenticated: admin top bar */}
       {isAuthenticated && (
         <div className="admin-bar">
           <button onClick={() => setActivePanel('create-school')}>Create school</button>
@@ -455,7 +401,6 @@ export default function MapShell() {
         </div>
       )}
 
-      {/* Overlay panel */}
       {activePanel === 'login' && (
         <div className="overlay-panel">
           <LoginPanel onClose={() => setActivePanel(null)} />
@@ -482,7 +427,6 @@ export default function MapShell() {
         </div>
       )}
 
-      {/* Detail panels */}
       {selected && (
         <div className="detail-panel-overlay">
           {selected.kind === 'school' && (
@@ -496,6 +440,27 @@ export default function MapShell() {
           )}
         </div>
       )}
+
+      {menu && (
+        <HexelMenu
+          menu={menuFor(menu.cell, dataRef.current.blocks)}
+          x={menu.x}
+          y={menu.y}
+          onZoomTo={onZoomTo}
+          onLoadModel={onLoadModel}
+          onDetail={onDetail}
+          onClose={onCloseMenu}
+        />
+      )}
+
+      {loadedBlock && (
+        <div className="model-chip">
+          <span>{loadedBlock.name}</span>
+          <button onClick={handleUnloadModel} aria-label="Descargar modelo">✕</button>
+        </div>
+      )}
+
+      {modelError && <div className="model-error">{modelError}</div>}
     </div>
   )
 }
