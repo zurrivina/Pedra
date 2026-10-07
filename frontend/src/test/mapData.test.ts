@@ -153,6 +153,43 @@ describe('groupCells', () => {
   it('returns an empty list for empty input', () => {
     expect(groupCells([], 13, NAMES)).toEqual([])
   })
+  it('sector entity position is the global mean across all cells', () => {
+    // Two blocks with same sector_id in different res-12 cells
+    const cellA = latLngToCell(43.32, -8.91, 15)
+    const cellB = latLngToCell(43.32, -8.40, 15)
+    const blocksFar = [
+      block('bA', cellA, { sector_id: 'sector-1' }),
+      block('bB', cellB, { sector_id: 'sector-1' }),
+    ]
+    const cells = groupCells(blocksFar, 12, NAMES)
+    expect(cells).toHaveLength(2)
+    const expectedLat = (blocksFar[0].centroid_lat! + blocksFar[1].centroid_lat!) / 2
+    const expectedLng = (blocksFar[0].centroid_lng! + blocksFar[1].centroid_lng!) / 2
+    for (const cell of cells) {
+      expect(cell.entities).toHaveLength(1)
+      expect(cell.entities[0]).toMatchObject({ kind: 'sector', id: 'sector-1' })
+      expect(cell.entities[0].lat).toBeCloseTo(expectedLat, 9)
+      expect(cell.entities[0].lng).toBeCloseTo(expectedLng, 9)
+    }
+  })
+  it('school entity position is the global mean across all cells', () => {
+    const cellA = latLngToCell(43.32, -8.91, 15)
+    const cellB = latLngToCell(43.32, -8.40, 15)
+    const blocksFar = [
+      block('bA', cellA, { school_id: 'school-1' }),
+      block('bB', cellB, { school_id: 'school-1' }),
+    ]
+    const cells = groupCells(blocksFar, 10, NAMES)
+    expect(cells).toHaveLength(2)
+    const expectedLat = (blocksFar[0].centroid_lat! + blocksFar[1].centroid_lat!) / 2
+    const expectedLng = (blocksFar[0].centroid_lng! + blocksFar[1].centroid_lng!) / 2
+    for (const cell of cells) {
+      expect(cell.entities).toHaveLength(1)
+      expect(cell.entities[0]).toMatchObject({ kind: 'school', id: 'school-1' })
+      expect(cell.entities[0].lat).toBeCloseTo(expectedLat, 9)
+      expect(cell.entities[0].lng).toBeCloseTo(expectedLng, 9)
+    }
+  })
 })
 
 describe('cellsToGeoJSON', () => {

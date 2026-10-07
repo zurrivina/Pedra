@@ -125,6 +125,41 @@ export type Names = { sectors: Record<string, string>; schools: Record<string, s
 export function groupCells(blocks: Block[], res: number, names: Names): MapCell[] {
   const buckets = new Map<string, Block[]>()
 
+  // Precompute global sector and school centroids over ALL blocks with h3_index
+  const sectorSums = new Map<string, { lat: number; lng: number; count: number }>()
+  const schoolSums = new Map<string, { lat: number; lng: number; count: number }>()
+
+  for (const block of blocks) {
+    if (!block.h3_index) continue
+    if (block.centroid_lat == null || block.centroid_lng == null) continue
+
+    const sectorKey = block.sector_id
+    const schoolKey = block.school_id
+
+    const sectorAcc = sectorSums.get(sectorKey) ?? { lat: 0, lng: 0, count: 0 }
+    sectorAcc.lat += block.centroid_lat
+    sectorAcc.lng += block.centroid_lng
+    sectorAcc.count += 1
+    sectorSums.set(sectorKey, sectorAcc)
+
+    const schoolAcc = schoolSums.get(schoolKey) ?? { lat: 0, lng: 0, count: 0 }
+    schoolAcc.lat += block.centroid_lat
+    schoolAcc.lng += block.centroid_lng
+    schoolAcc.count += 1
+    schoolSums.set(schoolKey, schoolAcc)
+  }
+
+  const sectorPositions = new Map<string, { lat: number; lng: number }>()
+  for (const [key, acc] of sectorSums) {
+    sectorPositions.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
+  }
+
+  const schoolPositions = new Map<string, { lat: number; lng: number }>()
+  for (const [key, acc] of schoolSums) {
+    schoolPositions.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
+  }
+
+  // Bucket blocks by cell at target resolution
   for (const block of blocks) {
     if (!block.h3_index) continue
     const cell = res === 15 ? block.h3_index : cellToParent(block.h3_index, res)
@@ -151,41 +186,27 @@ export function groupCells(blocks: Block[], res: number, names: Names): MapCell[
         })
       }
     } else if (band === 'sectors') {
-      const sectorMap = new Map<string, { lat: number; lng: number; count: number }>()
-      for (const b of blockList) {
-        const key = b.sector_id
-        const acc = sectorMap.get(key) ?? { lat: 0, lng: 0, count: 0 }
-        acc.lat += b.centroid_lat ?? lat
-        acc.lng += b.centroid_lng ?? lng
-        acc.count += 1
-        sectorMap.set(key, acc)
-      }
-      for (const [id, acc] of sectorMap) {
+      const sectorIds = new Set(blockList.map((b) => b.sector_id))
+      for (const id of sectorIds) {
+        const pos = sectorPositions.get(id) ?? { lat, lng }
         entities.push({
           kind: 'sector',
           id,
           name: names.sectors[id] ?? id,
-          lat: acc.lat / acc.count,
-          lng: acc.lng / acc.count,
+          lat: pos.lat,
+          lng: pos.lng,
         })
       }
     } else {
-      const schoolMap = new Map<string, { lat: number; lng: number; count: number }>()
-      for (const b of blockList) {
-        const key = b.school_id
-        const acc = schoolMap.get(key) ?? { lat: 0, lng: 0, count: 0 }
-        acc.lat += b.centroid_lat ?? lat
-        acc.lng += b.centroid_lng ?? lng
-        acc.count += 1
-        schoolMap.set(key, acc)
-      }
-      for (const [id, acc] of schoolMap) {
+      const schoolIds = new Set(blockList.map((b) => b.school_id))
+      for (const id of schoolIds) {
+        const pos = schoolPositions.get(id) ?? { lat, lng }
         entities.push({
           kind: 'school',
           id,
           name: names.schools[id] ?? id,
-          lat: acc.lat / acc.count,
-          lng: acc.lng / acc.count,
+          lat: pos.lat,
+          lng: pos.lng,
         })
       }
     }
