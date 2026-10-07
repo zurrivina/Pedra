@@ -1,5 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import type { Block } from '../services/api'
+import { cellToParent, cellToLatLng, cellToBoundary } from 'h3-js'
+import type { FeatureCollection } from 'geojson'
 
 export type ZoomBand = 'schools' | 'sectors' | 'blocks'
 
@@ -111,3 +113,117 @@ export function resBand(res: number): ResBand {
 }
 
 export const FLY_Z = { block: 18, sector: 15.5, school: 13 } as const
+
+// --- H3 hexel aggregation (Task 2) ---
+
+export type EntityRef = { kind: 'block' | 'sector' | 'school'; id: string; name: string; lat: number; lng: number }
+
+export type MapCell = { h3: string; lat: number; lng: number; entities: EntityRef[] }
+
+export type Names = { sectors: Record<string, string>; schools: Record<string, string> }
+
+export function groupCells(blocks: Block[], res: number, names: Names): MapCell[] {
+  const buckets = new Map<string, Block[]>()
+
+  for (const block of blocks) {
+    if (!block.h3_index) continue
+    const cell = res === 15 ? block.h3_index : cellToParent(block.h3_index, res)
+    const bucket = buckets.get(cell) ?? []
+    bucket.push(block)
+    buckets.set(cell, bucket)
+  }
+
+  const cells: MapCell[] = []
+  const band = resBand(res)
+
+  for (const [h3, blockList] of buckets) {
+    const [lat, lng] = cellToLatLng(h3)
+    const entities: EntityRef[] = []
+
+    if (band === 'blocks') {
+      for (const b of blockList) {
+        entities.push({
+          kind: 'block',
+          id: b.id,
+          name: b.name,
+          lat: b.centroid_lat ?? lat,
+          lng: b.centroid_lng ?? lng,
+        })
+      }
+    } else if (band === 'sectors') {
+      const sectorMap = new Map<string, { lat: number; lng: number; count: number }>()
+      for (const b of blockList) {
+        const key = b.sector_id
+        const acc = sectorMap.get(key) ?? { lat: 0, lng: 0, count: 0 }
+        acc.lat += b.centroid_lat ?? lat
+        acc.lng += b.centroid_lng ?? lng
+        acc.count += 1
+        sectorMap.set(key, acc)
+      }
+      for (const [id, acc] of sectorMap) {
+        entities.push({
+          kind: 'sector',
+          id,
+          name: names.sectors[id] ?? id,
+          lat: acc.lat / acc.count,
+          lng: acc.lng / acc.count,
+        })
+      }
+    } else {
+      const schoolMap = new Map<string, { lat: number; lng: number; count: number }>()
+      for (const b of blockList) {
+        const key = b.school_id
+        const acc = schoolMap.get(key) ?? { lat: 0, lng: 0, count: 0 }
+        acc.lat += b.centroid_lat ?? lat
+        acc.lng += b.centroid_lng ?? lng
+        acc.count += 1
+        schoolMap.set(key, acc)
+      }
+      for (const [id, acc] of schoolMap) {
+        entities.push({
+          kind: 'school',
+          id,
+          name: names.schools[id] ?? id,
+          lat: acc.lat / acc.count,
+          lng: acc.lng / acc.count,
+        })
+      }
+    }
+
+    cells.push({ h3, lat, lng, entities })
+  }
+
+  return cells
+}
+
+export function cellsToGeoJSON(cells: MapCell[]): FeatureCollection {
+  const features = cells.map((cell) => {
+    const boundary = cellToBoundary(cell.h3) as [number, number][]
+    const coordinates = boundary.map(([lat, lng]) => [lng, lat])
+    coordinates.push(coordinates[0])
+
+    const kind = cell.entities[0]?.kind ?? 'block'
+    const label =
+      cell.entities.length === 1
+        ? cell.entities[0].name
+        : `${cell.entities.length} ${kind === 'block' ? 'blocks' : kind === 'sector' ? 'sectors' : 'schools'}`
+
+    return {
+      type: 'Feature' as const,
+      properties: { h3: cell.h3, label, kind },
+      geometry: { type: 'Polygon' as const, coordinates: [coordinates] },
+    }
+  })
+
+  return { type: 'FeatureCollection', features }
+}
+
+export type MenuModel = { kind: 'actions'; block: Block } | { kind: 'list'; entities: EntityRef[] }
+
+export function menuFor(cell: MapCell, blocks: Block[]): MenuModel {
+  if (cell.entities.length === 1 && cell.entities[0].kind === 'block') {
+    const block = blocks.find((b) => b.id === cell.entities[0].id)!
+    return { kind: 'actions', block }
+  }
+  return { kind: 'list', entities: cell.entities }
+}

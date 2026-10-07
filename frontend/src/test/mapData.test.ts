@@ -5,7 +5,14 @@ import {
   cellWidthPx,
   resForZoom,
   resBand,
+  groupCells,
+  cellsToGeoJSON,
+  menuFor,
+  type Names,
 } from '../map/mapData'
+import type { Block } from '../services/api'
+import { latLngToCell, cellToChildren, cellToLatLng } from 'h3-js'
+import type { Polygon } from 'geojson'
 
 const LAT = 43.32
 
@@ -71,5 +78,126 @@ describe('resBand', () => {
     expect(resBand(11)).toBe('sectors')
     expect(resBand(10)).toBe('schools')
     expect(resBand(4)).toBe('schools')
+  })
+})
+// --- task 2 fixtures: three res-15 cells that provably share one res-13 parent ---
+const parent13 = latLngToCell(43.32, -8.91, 13)
+const children15 = cellToChildren(parent13, 15)
+
+const block = (id: string, cell: string, over: Partial<Block> = {}): Block => {
+  const [lat, lng] = cellToLatLng(cell)
+  return {
+    id,
+    name: `Block ${id}`,
+    sector_id: 'sector-1',
+    school_id: 'school-1',
+    h3_index: cell,
+    centroid_lat: lat,
+    centroid_lng: lng,
+    ...over,
+  }
+}
+
+const NAMES: Names = {
+  sectors: { 'sector-1': 'Sector Uno', 'sector-2': 'Sector Dos' },
+  schools: { 'school-1': 'School One' },
+}
+const blocks = [block('b1', children15[0]), block('b2', children15[1])]
+const otherSector = [block('b3', children15[2], { sector_id: 'sector-2' })]
+
+describe('groupCells', () => {
+  it('groups blocks sharing a res-13 parent into one blocks-band cell', () => {
+    const cells = groupCells(blocks, 13, NAMES)
+    expect(cells).toHaveLength(1)
+    expect(cells[0].h3).toBe(parent13)
+    expect(cells[0].entities.map((e) => e.id)).toEqual(['b1', 'b2'])
+    expect(cells[0].entities.every((e) => e.kind === 'block')).toBe(true)
+  })
+  it('keeps one cell per block at res 15', () => {
+    const cells = groupCells(blocks, 15, NAMES)
+    expect(cells.map((c) => c.h3).sort()).toEqual([children15[0], children15[1]].sort())
+    expect(cells.every((c) => c.entities.length === 1 && c.entities[0].kind === 'block')).toBe(true)
+  })
+  it('anchors the cell at its H3 centroid, not at a block', () => {
+    const [cell] = groupCells(blocks, 13, NAMES)
+    const [lat, lng] = cellToLatLng(parent13)
+    expect(cell.lat).toBeCloseTo(lat, 9)
+    expect(cell.lng).toBeCloseTo(lng, 9)
+  })
+  it('collapses to one sector entity per cell in the sectors band', () => {
+    const [cell] = groupCells(blocks, 12, NAMES)
+    expect(cell.entities).toHaveLength(1)
+    expect(cell.entities[0]).toMatchObject({ kind: 'sector', id: 'sector-1', name: 'Sector Uno' })
+    const meanLat = (blocks[0].centroid_lat! + blocks[1].centroid_lat!) / 2
+    const meanLng = (blocks[0].centroid_lng! + blocks[1].centroid_lng!) / 2
+    expect(cell.entities[0].lat).toBeCloseTo(meanLat, 9)
+    expect(cell.entities[0].lng).toBeCloseTo(meanLng, 9)
+  })
+  it('keeps one entity per distinct sector when a cell holds two sectors', () => {
+    const [cell] = groupCells([...blocks, ...otherSector], 12, NAMES)
+    expect(cell.entities.map((e) => e.id)).toEqual(['sector-1', 'sector-2'])
+    expect(cell.entities.map((e) => e.name)).toEqual(['Sector Uno', 'Sector Dos'])
+  })
+  it('uses school entities in the schools band', () => {
+    const [cell] = groupCells(blocks, 10, NAMES)
+    expect(cell.entities[0]).toMatchObject({ kind: 'school', id: 'school-1', name: 'School One' })
+  })
+  it('falls back to the raw id when the name is unknown', () => {
+    const [cell] = groupCells(blocks, 12, { sectors: {}, schools: {} })
+    expect(cell.entities[0].name).toBe('sector-1')
+  })
+  it('skips blocks without h3_index', () => {
+    expect(groupCells([block('b9', children15[0], { h3_index: null })], 15, NAMES)).toEqual([])
+    expect(groupCells([...blocks, block('b9', children15[0], { h3_index: null })], 15, NAMES)).toHaveLength(2)
+  })
+  it('returns an empty list for empty input', () => {
+    expect(groupCells([], 13, NAMES)).toEqual([])
+  })
+})
+
+describe('cellsToGeoJSON', () => {
+  it('emits one closed Polygon per cell with h3/label/kind properties', () => {
+    const fc = cellsToGeoJSON(groupCells(blocks, 13, NAMES))
+    expect(fc.type).toBe('FeatureCollection')
+    expect(fc.features).toHaveLength(1)
+    const feature = fc.features[0]
+    expect(feature.properties).toMatchObject({ h3: parent13, label: '2 blocks', kind: 'block' })
+    expect(feature.geometry?.type).toBe('Polygon')
+    const ring = (feature.geometry as Polygon).coordinates[0]
+    expect(ring.length).toBeGreaterThan(6)
+    expect(ring[0]).toEqual(ring[ring.length - 1])
+  })
+  it('labels a single-entity cell with the entity name', () => {
+    const fc = cellsToGeoJSON(groupCells(blocks, 15, NAMES))
+    expect(fc.features.map((f) => f.properties?.label).sort()).toEqual(['Block b1', 'Block b2'])
+  })
+  it('labels a grouped cell with an entity count and word', () => {
+    const fc = cellsToGeoJSON(groupCells([...blocks, ...otherSector], 12, NAMES))
+    expect(fc.features[0].properties).toMatchObject({ label: '2 sectors', kind: 'sector' })
+  })
+  it('emits lng/lat positions', () => {
+    const fc = cellsToGeoJSON(groupCells(blocks, 13, NAMES))
+    const ring = (fc.features[0].geometry as Polygon).coordinates[0]
+    const [lat, lng] = cellToLatLng(parent13)
+    expect(ring.some(([x, y]) => Math.abs(x - lng) < 0.5 && Math.abs(y - lat) < 0.5)).toBe(true)
+  })
+})
+
+describe('menuFor', () => {
+  it('returns actions for a cell holding exactly one block', () => {
+    const [cell] = groupCells([blocks[0]], 15, NAMES)
+    expect(menuFor(cell, blocks)).toEqual({ kind: 'actions', block: blocks[0] })
+  })
+  it('returns a chooser list when two blocks share the cell', () => {
+    const [cell] = groupCells(blocks, 13, NAMES)
+    const model = menuFor(cell, blocks)
+    expect(model.kind).toBe('list')
+    if (model.kind === 'list') expect(model.entities.map((e) => e.id)).toEqual(['b1', 'b2'])
+  })
+  it('returns a chooser list for a single sector', () => {
+    const [cell] = groupCells(blocks, 12, NAMES)
+    const model = menuFor(cell, blocks)
+    expect(model.kind).toBe('list')
+    if (model.kind === 'list') expect(model.entities[0]).toMatchObject({ kind: 'sector', name: 'Sector Uno' })
   })
 })
