@@ -54,8 +54,8 @@ export type Block = {
   geometry?: string | null
   model_path?: string | null
   h3_index?: string | null
-  centroid_lat?: number | null
-  centroid_lng?: number | null
+  centroid_lat: number
+  centroid_lng: number
   created_at?: string
 }
 
@@ -97,6 +97,15 @@ export async function fetchBlockRoutes(blockId: string): Promise<Route[]> {
   const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/routes`)
   if (!response.ok) await throwApiError(response)
   return response.json()
+}
+
+// The backend resolves the .glb filename (the browser cannot list a directory)
+// and returns a root-relative static path; the loader needs an absolute URL.
+export async function fetchBlockModelUrl(blockId: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/model`)
+  if (!response.ok) await throwApiError(response)
+  const { url } = await response.json() as { url: string }
+  return new URL(url, new URL(baseUrl).origin).href
 }
 
 export async function login(username: string, password: string): Promise<{ access_token: string; token_type: string }> {

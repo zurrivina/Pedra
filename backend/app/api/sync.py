@@ -68,3 +68,26 @@ def get_block_metadata(block_id: UUID, db: Session = Depends(get_db)):
 
     with metadata_path.open("r", encoding="utf-8") as f:
         return json.load(f)
+
+
+@router.get("/blocks/{block_id}/model")
+def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
+    """Resolve the block's .glb filename — the browser cannot list a directory."""
+    block = crud.get_block_by_id(db, block_id=block_id)
+    if not block:
+        raise HTTPException(status_code=404, detail="Block not found")
+
+    # model_path is user input (POST /blocks/): refuse anything that resolves
+    # outside the uploads root, same rule as get_block_metadata above.
+    block_dir = (UPLOADS_DIR / block.model_path).resolve() if block.model_path else None
+    if block_dir is None or not block_dir.is_relative_to(UPLOADS_DIR):
+        raise HTTPException(status_code=404, detail="Block has no 3D model")
+
+    glb = min(block_dir.glob("*.glb"), default=None)
+    if glb is None:
+        # Blocks exported as 3D Tiles keep the model at the root tile.
+        root_tile = block_dir / "tiles" / "0" / "0" / "0" / "0.glb"
+        glb = root_tile if root_tile.is_file() else None
+    if glb is None:
+        raise HTTPException(status_code=404, detail="Block has no 3D model")
+    return {"url": f"/static/3dmodels/{glb.relative_to(UPLOADS_DIR).as_posix()}"}
