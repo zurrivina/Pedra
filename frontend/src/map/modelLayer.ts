@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { Block, Route } from '../services/api'
 import { parseLineStringZ, gradeToColor } from '../services/wkt'
 
@@ -98,6 +99,8 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
     loader.setDRACOLoader(new DRACOLoader())
     // The .glb carries KTX2/Basis textures; decoder + transcoder ship with three
     loader.setKTX2Loader(new KTX2Loader().detectSupport(renderer!))
+    // Required for GLBs using EXT_meshopt_compression
+    loader.setMeshoptDecoder(MeshoptDecoder)
 
     const gltf = await loader.loadAsync(url)
 
