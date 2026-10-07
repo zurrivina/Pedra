@@ -69,8 +69,8 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
 - **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
-- **H3 hexel navigation** (`resForZoom`) — `resForZoom` picks the H3 resolution whose cell size is closest (log-ratio) to `TARGET_CELL_PX` px at the map-center latitude; resolution bands via `resForZoom`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
-- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (`map.addSource`, `map.addLayer`, `map.setTerrain`) + hillshade + sky; `exaggeration=1.5`, `sky`
+- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 8` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
+- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (source type `raster-dem`, `encoding: 'terrarium'`, tiles from `https://tiles.mapterhorn.com/tilejson.json`) + hillshade layer + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 85`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
