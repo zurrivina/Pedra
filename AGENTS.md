@@ -76,8 +76,10 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
   relative to the block centroid when the model loads — placement itself happens per
   frame in `render()`
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
-- **Loaders**: DRACOLoader + KTX2Loader are bundled from `three/examples` (no CDN)
-- **Altitudes**: the model is anchored at ground (z=0) and route vertices use
+- **Loaders**: plain `GLTFLoader` only — `mens/faro/elefante/model.glb` is uncompressed.
+  `mens/principal/{placas,biplano}` tiles use Draco/KTX2/meshopt and need their decoders
+  registered before they load
+- **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and
   break zooming
