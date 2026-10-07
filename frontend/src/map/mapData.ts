@@ -72,3 +72,42 @@ export const OSM_STYLE: StyleSpecification = {
     },
   ],
 }
+
+// --- H3 resolution math (Task 1) ---
+import { getHexagonEdgeLengthAvg } from 'h3-js'
+
+export const TARGET_CELL_PX = 8
+
+export function metersPerPixel(zoom: number, lat: number): number {
+  return (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom)
+}
+
+export function cellWidthPx(res: number, zoom: number, lat: number): number {
+  const edgeKm = getHexagonEdgeLengthAvg(res, 'km')
+  // flat-to-flat hexagon width on screen
+  return (Math.sqrt(3) * edgeKm * 1000) / metersPerPixel(zoom, lat)
+}
+
+export function resForZoom(zoom: number, lat: number): number {
+  let bestRes = 4
+  let bestErr = Infinity
+  for (let res = 4; res <= 15; res++) {
+    const px = cellWidthPx(res, zoom, lat)
+    const err = Math.abs(Math.log(px / TARGET_CELL_PX))
+    if (err <= bestErr) {
+      bestErr = err
+      bestRes = res
+    }
+  }
+  return Math.max(4, Math.min(15, bestRes))
+}
+
+export type ResBand = 'blocks' | 'sectors' | 'schools'
+
+export function resBand(res: number): ResBand {
+  if (res >= 13) return 'blocks'
+  if (res >= 11) return 'sectors'
+  return 'schools'
+}
+
+export const FLY_Z = { block: 18, sector: 15.5, school: 13 } as const
