@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { fetchBlockRoutes, type Block, type Route } from '../services/api'
 
 export default function BlockPanel({ block, onClose }: { block: Block; onClose: () => void }) {
@@ -36,12 +35,6 @@ export default function BlockPanel({ block, onClose }: { block: Block; onClose: 
       </div>
       <div className="detail-panel-meta">Sector: {block.sector_name ?? block.sector_id}</div>
       <div className="detail-panel-meta">School: {block.school_name ?? block.school_id}</div>
-
-      {block.model_path && (
-        <div className="detail-panel-3d-link">
-          <Link to={'/blocks/' + encodeURIComponent(block.id) + '/viewer'}>View in 3D</Link>
-        </div>
-      )}
 
       {loading ? (
         <div className="detail-panel-loading">Loading routes…</div>

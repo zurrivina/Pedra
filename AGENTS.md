@@ -31,8 +31,7 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` has 2 routes: `/` → `components/MapShell.tsx` (full-screen OSM map shell: zoom bands, login/admin bar, detail + create/sync overlay panels) and `/blocks/:blockId/viewer` → `pages/BlockViewer.tsx`; `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`
-- **`frontend/src/pages/BlockViewer.tsx`** – 3D viewer: MapLibre + three.js custom layer, renders `.glb` tiles with route line overlays (WKT LINESTRINGZ)
+- **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen OSM map shell: zoom bands, login/admin bar, detail + create/sync overlay panels, hexel navigation + 3D terrain map); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
@@ -63,13 +62,15 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 
 ## Public vs protected routes
 
-- **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), `/blocks/:blockId/viewer`, register/login panel, list/detail APIs
+- **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
 - **Protected** (auth required): create panels (school/sector/block) and sync import via the admin top bar
 
 ## 3D Visualization stack
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
-- **three.js** for 3D rendering (custom MapLibre custom layer)
+- **three.js** for 3D rendering (custom MapLibre custom layer in `frontend/src/map/modelLayer.ts`)
+- **H3 hexel navigation**: `TARGET_CELL_PX=80`, `resForZoom(z)` (returns H3 resolution per zoom band), zoom bands [0–10) → res 2, [10–13) → res 3, [13–15) → res 4, [15–17) → res 5, ≥17 → res 6; hexels rendered as `FillExtrusionLayer` with terrain shading
+- **Terrain style**: Carto Positron + MapLibre terrain (`map.addSource('terrain', { type: 'raster-dem', ... })`, `map.setTerrain({ source: 'terrain', exaggeration: 1.5 })`)
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)

@@ -339,26 +339,6 @@
   margin-bottom: 4px;
 }
 
-.detail-panel-3d-link {
-  margin: 12px 0;
-}
-
-.detail-panel-3d-link a {
-  display: inline-block;
-  background: #3b82f6;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 6px;
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background 0.2s;
-}
-
-.detail-panel-3d-link a:hover {
-  background: #2563eb;
-}
-
 .detail-panel-loading,
 .detail-panel-error,
 .detail-panel-empty {

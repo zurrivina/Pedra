@@ -66,25 +66,6 @@ describe('BlockPanel Component', () => {
     })
   })
 
-  it('should show "View in 3D" link when model_path is present', async () => {
-    renderPanel()
-
-    await waitFor(() => {
-      const link = screen.getByRole('link', { name: /view in 3d/i })
-      expect(link).toBeInTheDocument()
-      expect(link).toHaveAttribute('href', '/blocks/block-1/viewer')
-    })
-  })
-
-  it('should not show "View in 3D" link when model_path is null', async () => {
-    const blockWithoutModel: Block = { ...mockBlock, model_path: null }
-    renderPanel(blockWithoutModel)
-
-    await waitFor(() => {
-      expect(screen.queryByRole('link', { name: /view in 3d/i })).not.toBeInTheDocument()
-    })
-  })
-
   it('should show inline error when fetchBlockRoutes rejects', async () => {
     mockedFetchBlockRoutes.mockRejectedValueOnce(new Error('Failed to fetch routes'))
     renderPanel()
