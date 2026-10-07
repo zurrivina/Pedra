@@ -31,7 +31,7 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen OSM map shell: zoom bands, login/admin bar, detail + create/sync overlay panels, hexel navigation + 3D terrain map); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
+- **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
@@ -68,9 +68,9 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 ## 3D Visualization stack
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
-- **three.js** for 3D rendering (custom MapLibre custom layer in `frontend/src/map/modelLayer.ts`)
-- **H3 hexel navigation**: `TARGET_CELL_PX=80`, `resForZoom(z)` (returns H3 resolution per zoom band), zoom bands [0–10) → res 2, [10–13) → res 3, [13–15) → res 4, [15–17) → res 5, ≥17 → res 6; hexels rendered as `FillExtrusionLayer` with terrain shading
-- **Terrain style**: Carto Positron + MapLibre terrain (`map.addSource('terrain', { type: 'raster-dem', ... })`, `map.setTerrain({ source: 'terrain', exaggeration: 1.5 })`)
+- **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
+- **H3 hexel navigation** (`resForZoom`) — `resForZoom` picks the H3 resolution whose cell size is closest (log-ratio) to `TARGET_CELL_PX` px at the map-center latitude; resolution bands via `resForZoom`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
+- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (`map.addSource`, `map.addLayer`, `map.setTerrain`) + hillshade + sky; `exaggeration=1.5`, `sky`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
