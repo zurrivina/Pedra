@@ -188,14 +188,17 @@ export const TERRAIN_STYLE: StyleSpecification = {
       tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
       tileSize: 256,
       attribution: '&copy; OpenStreetMap Contributors',
+      maxzoom: 19,
     },
     terrainSource: {
       type: 'raster-dem',
       url: 'https://tiles.mapterhorn.com/tilejson.json',
+      maxzoom: 16,
     },
     hillshadeSource: {
       type: 'raster-dem',
       url: 'https://tiles.mapterhorn.com/tilejson.json',
+      maxzoom: 16,
     },
   },
   layers: [

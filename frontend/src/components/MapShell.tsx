@@ -302,15 +302,27 @@ export default function MapShell() {
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: TERRAIN_STYLE,
-      center: [-3.7, 40.4],
-      zoom: 5,
-      pitch: 70,
-      maxPitch: 85,
+      center: [-8.9, 43.32],
+      zoom: 13,
+      pitch: 30,
+      maxPitch: 90,
     })
 
     mapRef.current = map
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
+    map.addControl(
+      new maplibregl.NavigationControl({
+        visualizePitch: true,
+        showZoom: true,
+        showCompass: true
+      }),
+    )
+    map.addControl(
+        new maplibregl.TerrainControl({
+            source: 'terrainSource',
+            exaggeration: 1
+        })
+    );
 
     // Named handlers so we can unregister the exact same functions
     const onLoad = () => handleMapLoad(map)
