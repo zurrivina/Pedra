@@ -177,42 +177,44 @@ export function menuFor(cell: MapCell, blocks: Block[]): MenuModel {
   return { kind: 'list', entities: cell.entities }
 }
 
-// --- TERRAIN_STYLE (Task 3) ---
-// Ported from 3dmodels/test_glb_viz.html INLINE style only.
-// Do NOT include the post-load addSource/addLayer/setTerrain block.
 export const TERRAIN_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    osm: {
-      type: 'raster',
-      tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '&copy; OpenStreetMap Contributors',
-      maxzoom: 19,
+    // osm: {
+    //   type: 'raster',
+    //   tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    //   tileSize: 256,
+    //   attribution: '&copy; OpenStreetMap',
+    //   maxzoom: 19,
+    // },
+    'pnoa-ortofoto': {
+        type: 'raster',
+        tiles: [
+          'http://www.ign.es/wmts/pnoa-ma?Layer=OI.OrthoimageCoverage&Style=default&TileMatrixSet=EPSG:3857&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}'
+        ],
+        tileSize: 256,
+        maxzoom: 20,
+        attribution: '&copy; Instituto Geográfico Nacional (IGN) - PNOA'
     },
     terrainSource: {
       type: 'raster-dem',
       url: 'https://tiles.mapterhorn.com/tilejson.json',
       maxzoom: 16,
     },
-    hillshadeSource: {
-      type: 'raster-dem',
-      url: 'https://tiles.mapterhorn.com/tilejson.json',
-      maxzoom: 16,
-    },
   },
   layers: [
+    // {
+    //   id: 'osm',
+    //   type: 'raster',
+    //   source: 'osm',
+    // },
     {
-      id: 'osm',
+      id: 'pnoa-layer',
       type: 'raster',
-      source: 'osm',
-    },
-    {
-      id: 'hills',
-      type: 'hillshade',
-      source: 'hillshadeSource',
-      layout: { visibility: 'visible' },
-      paint: { 'hillshade-shadow-color': '#473B24' },
+      source: 'pnoa-ortofoto',
+      paint: {
+          'raster-opacity': 1.0
+      }
     },
   ],
   terrain: {
