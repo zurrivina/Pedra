@@ -51,6 +51,7 @@ export default function MapShell() {
     sectors: [],
     blocks: [],
   })
+  const namesRef = useRef<Names>({ sectors: {}, schools: {} })
   const hasFittedRef = useRef(false)
   const mountedRef = useRef(true)
   const prevPanelRef = useRef<ActivePanel>(null)
@@ -79,6 +80,10 @@ export default function MapShell() {
     sectors: Object.fromEntries(sectors.map((s) => [s.id, s.name])),
     schools: Object.fromEntries(schools.map((s) => [s.id, s.name])),
   }), [sectors, schools])
+
+  useEffect(() => {
+    namesRef.current = names
+  }, [names])
 
   useEffect(() => {
     dataRef.current = { schools, sectors, blocks }
@@ -121,12 +126,12 @@ export default function MapShell() {
   }
 
   const rebuildHexelLayer = useCallback((map: maplibregl.Map, res: number) => {
-    const cells = groupCells(dataRef.current.blocks, res, names)
+    const cells = groupCells(dataRef.current.blocks, res, namesRef.current)
     const source = map.getSource('hexel-source') as GeoJSONSource | undefined
     if (source) {
       source.setData(cellsToGeoJSON(cells))
     }
-  }, [names])
+  }, [])
 
   const initializeLayers = useCallback((map: maplibregl.Map) => {
     map.addSource('hexel-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -199,7 +204,8 @@ export default function MapShell() {
       map.fitBounds(bounds, { padding: 50, duration: 0 })
       hasFittedRef.current = true
     }
-  }, [initializeLayers, rebuildHexelLayer])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleZoomMove = useCallback((map: maplibregl.Map) => {
     const res = resForZoom(map.getZoom(), map.getCenter().lat)
@@ -207,7 +213,8 @@ export default function MapShell() {
       resRef.current = res
       rebuildHexelLayer(map, res)
     }
-  }, [rebuildHexelLayer])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleClick = useCallback((e: maplibregl.MapMouseEvent) => {
     if (!mapRef.current) return
@@ -215,7 +222,7 @@ export default function MapShell() {
 
     const res = resRef.current ?? 15
     const cellH3 = latLngToCell(e.lngLat.lat, e.lngLat.lng, res)
-    const cells = groupCells(dataRef.current.blocks, res, names)
+    const cells = groupCells(dataRef.current.blocks, res, namesRef.current)
     const cell = cells.find((c) => c.h3 === cellH3)
 
     if (cell && cell.entities.length > 0) {
@@ -246,7 +253,7 @@ export default function MapShell() {
       }
     }
     setMenu(null)
-  }, [names])
+  }, [])
 
   const handleMoveStart = useCallback(() => {
     setMenu(null)
@@ -305,34 +312,38 @@ export default function MapShell() {
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
 
-    map.on('load', () => handleMapLoad(map))
-    map.on('zoomend', () => handleZoomMove(map))
-    map.on('moveend', () => handleZoomMove(map))
-    map.on('click', handleClick)
-    map.on('movestart', handleMoveStart)
+    // Named handlers so we can unregister the exact same functions
+    const onLoad = () => handleMapLoad(map)
+    const onZoomEnd = () => handleZoomMove(map)
+    const onMoveEnd = () => handleZoomMove(map)
+    const onClick = (e: maplibregl.MapMouseEvent) => handleClick(e)
+    const onMoveStart = () => handleMoveStart()
+
+    map.on('load', onLoad)
+    map.on('zoomend', onZoomEnd)
+    map.on('moveend', onMoveEnd)
+    map.on('click', onClick)
+    map.on('movestart', onMoveStart)
 
     return () => {
-      map.off('load', () => handleMapLoad(map))
-      map.off('zoomend', () => handleZoomMove(map))
-      map.off('moveend', () => handleZoomMove(map))
-      map.off('click', handleClick)
-      map.off('movestart', handleMoveStart)
+      map.off('load', onLoad)
+      map.off('zoomend', onZoomEnd)
+      map.off('moveend', onMoveEnd)
+      map.off('click', onClick)
+      map.off('movestart', onMoveStart)
       modelLayerRef.current?.clear()
       map.remove()
       mapRef.current = null
       setIsMapLoaded(false)
     }
-  }, [handleMapLoad, handleZoomMove, handleClick, handleMoveStart])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (mapRef.current && isMapLoaded) {
       const res = resForZoom(mapRef.current.getZoom(), mapRef.current.getCenter().lat)
-      if (res !== resRef.current) {
-        resRef.current = res
-        rebuildHexelLayer(mapRef.current, res)
-      } else {
-        rebuildHexelLayer(mapRef.current, res)
-      }
+      resRef.current = res
+      rebuildHexelLayer(mapRef.current, res)
     }
   }, [schools, sectors, blocks, isMapLoaded, rebuildHexelLayer])
 
