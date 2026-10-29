@@ -1,6 +1,6 @@
+import logging
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import models
 from .api import auth, blocks, schools, sectors, sync
-from .database import engine
+from .database import MODELS_DIR, engine
 
 
 @asynccontextmanager
@@ -22,9 +22,10 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Pedra Backend", version="0.1.0", lifespan=lifespan)
 
-_3dmodels_path = Path(__file__).resolve().parents[2] / "3dmodels"
-if _3dmodels_path.is_dir():
-    app.mount("/static/3dmodels", StaticFiles(directory=str(_3dmodels_path)), name="3dmodels")
+if MODELS_DIR.is_dir():
+    app.mount("/static/3dmodels", StaticFiles(directory=str(MODELS_DIR)), name="3dmodels")
+else:
+    logging.getLogger(__name__).warning("MODELS_DIR %s is not a directory; /static/3dmodels is disabled", MODELS_DIR)
 
 _origins = os.getenv(
     "CORS_ORIGINS",

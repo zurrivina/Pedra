@@ -8,6 +8,8 @@ from sqlalchemy.pool import NullPool
 
 # Use absolute path to avoid dependency on current working directory.
 ROOT_DIR = Path(__file__).resolve().parents[2]
+# Single source of truth for the 3dmodels/ root (static mount + sync).
+MODELS_DIR = Path(os.getenv("MODELS_DIR", str(ROOT_DIR / "3dmodels"))).resolve()
 DB_PATH = ROOT_DIR / "databases" / "main.duckdb"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", f"duckdb:///{DB_PATH.as_posix()}")

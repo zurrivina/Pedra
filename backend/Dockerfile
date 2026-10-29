@@ -16,7 +16,7 @@ COPY pyproject.toml poetry.lock* README.md ./
 
 # Runtime dependencies only; test tooling lives in the dev group
 RUN poetry config virtualenvs.create false --local && \
-    poetry install --no-interaction --no-ansi --without dev
+    poetry install --no-interaction --no-ansi --without dev --no-root
 
 COPY . .
 

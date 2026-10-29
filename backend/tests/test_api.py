@@ -115,9 +115,9 @@ def test_create_sector_and_block_fill_parent_names(client):
 # --- metadata endpoint: path traversal must be blocked ---
 
 def test_metadata_endpoint_blocks_path_traversal(client):
-    from app.api.sync import UPLOADS_DIR
+    from app.api.sync import MODELS_DIR
 
-    victim = Path(UPLOADS_DIR).parent / "secret" / "leaked_block"
+    victim = Path(MODELS_DIR).parent / "secret" / "leaked_block"
     victim.mkdir(parents=True, exist_ok=True)
     (victim / "metadata.json").write_text(json.dumps({"leaked": True}))
 
@@ -154,7 +154,7 @@ def test_block_routes_endpoint_returns_synced_routes(client, db_session, tmp_pat
 # --- backend must resolve the .glb filename ---
 
 def test_block_model_endpoint_returns_glb_url(client, db_session, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
     block_dir = tmp_path / "school" / "sector" / "block"
     block_dir.mkdir(parents=True)
     (block_dir / "problems.json").write_text(json.dumps([
@@ -172,7 +172,7 @@ def test_block_model_endpoint_returns_glb_url(client, db_session, tmp_path, monk
 
 def test_block_model_endpoint_falls_back_to_root_tile(client, db_session, tmp_path, monkeypatch):
     """Blocks exported as 3D Tiles keep the model at tiles/0/0/0/0.glb."""
-    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
     block_dir = tmp_path / "school" / "sector" / "block"
     tile = block_dir / "tiles" / "0" / "0" / "0" / "0.glb"
     tile.parent.mkdir(parents=True)
@@ -188,7 +188,7 @@ def test_block_model_endpoint_falls_back_to_root_tile(client, db_session, tmp_pa
 
 
 def test_block_model_endpoint_404_when_block_has_no_glb(client, db_session, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
     block_dir = tmp_path / "school" / "sector" / "block"
     block_dir.mkdir(parents=True)
     (block_dir / "problems.json").write_text(json.dumps([]))
@@ -214,7 +214,7 @@ def test_block_model_endpoint_blocks_path_traversal(client, tmp_path):
     assert resp.json()["detail"] == "Block has no 3D model"
 
 
-# --- default UPLOADS_DIR resolves to the repo's 3dmodels/ ---
+# --- default MODELS_DIR resolves to the repo's 3dmodels/ ---
 
 def test_default_uploads_dir_points_at_repo_3dmodels():
     """Regression: sync.py lives in app/api/, so parents[2] is backend/, not the repo root."""
@@ -224,14 +224,27 @@ def test_default_uploads_dir_points_at_repo_3dmodels():
     from pathlib import Path
 
     backend_dir = Path(__file__).resolve().parents[1]
-    env = {k: v for k, v in os.environ.items() if k != "UPLOADS_DIR"}
+    env = {k: v for k, v in os.environ.items() if k != "MODELS_DIR"}
     result = subprocess.run(
         [sys.executable, "-c",
-         "from app.api.sync import UPLOADS_DIR; "
+         "from app.api.sync import MODELS_DIR; "
          "import sys; "
-         "print(UPLOADS_DIR); "
-         "sys.exit(0 if UPLOADS_DIR.name == '3dmodels' "
-         "and not str(UPLOADS_DIR).endswith('backend/3dmodels') else 1)"],
+         "print(MODELS_DIR); "
+         "sys.exit(0 if MODELS_DIR.name == '3dmodels' "
+         "and not str(MODELS_DIR).endswith('backend/3dmodels') else 1)"],
         env=env, cwd=backend_dir, capture_output=True, text=True,
     )
     assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+
+
+def test_sync_import_scans_models_dir(client, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
+    school = tmp_path / "envschool"
+    school.mkdir()
+    (school / "problems.json").write_text(json.dumps([
+        {"name": "R1", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]}
+    ]))
+    resp = client.post("/api/v1/sync/import", headers=_auth_headers(client))
+    assert resp.status_code == 200
+    assert resp.json()["uploads_dir"] == str(tmp_path.resolve())
+    assert resp.json()["imported"]["schools"] == 1

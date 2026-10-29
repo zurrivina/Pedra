@@ -48,7 +48,7 @@ poetry run pytest -q
 
 - `SECRET_KEY` (required): signs JWT tokens
 - `DATABASE_URL`: defaults to `<repo-root>/databases/main.duckdb`
-- `UPLOADS_DIR`: defaults to `<repo-root>/3dmodels`
+- `MODELS_DIR`: root of the 3dmodels tree (static mount + sync); defaults to `<repo-root>/3dmodels`
 - `CORS_ORIGINS`: comma-separated; defaults to localhost:5173/5174 dev origins
 
 ## Important Endpoints

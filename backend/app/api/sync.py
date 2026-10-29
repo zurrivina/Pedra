@@ -1,14 +1,12 @@
 import json
 import logging
-import os
-from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import crud, schemas
-from ..database import get_db
+from ..database import MODELS_DIR, get_db
 from ..sync_service import FileSyncService
 from .auth import get_current_user
 
@@ -16,16 +14,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# app/api/sync.py -> parents[3] is the repo root (parents[2] would be backend/)
-ROOT_DIR = Path(__file__).resolve().parents[3]
-UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(ROOT_DIR / "3dmodels"))).resolve()
-
 
 @router.post("/sync/import")
 def import_filesystem_entities(db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
     """Import filesystem entities from 3dmodels directory structure."""
     try:
-        sync_service = FileSyncService(str(UPLOADS_DIR))
+        sync_service = FileSyncService(str(MODELS_DIR))
         stats = sync_service.scan_and_sync(db)
         db.commit()
     except Exception:
@@ -35,7 +29,7 @@ def import_filesystem_entities(db: Session = Depends(get_db), current_user: sche
 
     return {
         "status": "ok",
-        "uploads_dir": str(UPLOADS_DIR),
+        "uploads_dir": str(MODELS_DIR),
         "imported": stats,
         "message": (
             f"Imported {stats['schools']} new schools, {stats['sectors']} new sectors, "
@@ -58,12 +52,12 @@ def get_block_metadata(block_id: UUID, db: Session = Depends(get_db)):
     def name_to_dir(name: str) -> str:
         return name.lower().replace(" ", "_")
 
-    block_dir = UPLOADS_DIR / name_to_dir(school.name) / name_to_dir(sector.name) / name_to_dir(block.name)
+    block_dir = MODELS_DIR / name_to_dir(school.name) / name_to_dir(sector.name) / name_to_dir(block.name)
     metadata_path = (block_dir / "metadata.json").resolve()
 
     # Names are user input (POST /schools etc.): refuse anything that
     # resolves outside the uploads root instead of reading arbitrary files.
-    if not metadata_path.is_relative_to(UPLOADS_DIR) or not metadata_path.exists():
+    if not metadata_path.is_relative_to(MODELS_DIR) or not metadata_path.exists():
         raise HTTPException(status_code=404, detail="Block metadata.json not found")
 
     with metadata_path.open("r", encoding="utf-8") as f:
@@ -79,8 +73,8 @@ def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
 
     # model_path is user input (POST /blocks/): refuse anything that resolves
     # outside the uploads root, same rule as get_block_metadata above.
-    block_dir = (UPLOADS_DIR / block.model_path).resolve() if block.model_path else None
-    if block_dir is None or not block_dir.is_relative_to(UPLOADS_DIR):
+    block_dir = (MODELS_DIR / block.model_path).resolve() if block.model_path else None
+    if block_dir is None or not block_dir.is_relative_to(MODELS_DIR):
         raise HTTPException(status_code=404, detail="Block has no 3D model")
 
     glb = min(block_dir.glob("*.glb"), default=None)
@@ -90,4 +84,4 @@ def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
         glb = root_tile if root_tile.is_file() else None
     if glb is None:
         raise HTTPException(status_code=404, detail="Block has no 3D model")
-    return {"url": f"/static/3dmodels/{glb.relative_to(UPLOADS_DIR).as_posix()}"}
+    return {"url": f"/static/3dmodels/{glb.relative_to(MODELS_DIR).as_posix()}"}

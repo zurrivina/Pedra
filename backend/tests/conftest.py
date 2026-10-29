@@ -15,7 +15,7 @@ os.environ.setdefault("DATABASE_URL", f"duckdb:///{(_test_root / 'test.duckdb').
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 # Point the metadata endpoint at an isolated dir so path-traversal tests
 # can place victim files next to it (never in the real 3dmodels/).
-os.environ.setdefault("UPLOADS_DIR", str(_test_root / "uploads"))
+os.environ.setdefault("MODELS_DIR", str(_test_root / "uploads"))
 
 
 @pytest.fixture(scope="session", autouse=True)

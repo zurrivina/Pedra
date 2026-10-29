@@ -40,6 +40,7 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 - **DuckDB + SQLAlchemy**: `USE_POSTGRES=false` (default). SQLAlchemy `relationship()` defs are conditionally gated behind `USE_POSTGRES=true` — DuckDB does not support them.
 - **DuckDB access**: connections use `NullPool` and `get_db` holds a process-wide lock for the whole session — DuckDB cannot handle concurrent attaches, so DB sessions are serialized by design.
 - **Geometry**: stored as WKT strings in `geometry` column.
+- **MODELS_DIR**: env var, defined once in `database.py` (default `<repo>/3dmodels`); used by the `/static/3dmodels` mount and sync. Docker sets `/app/3dmodels`; a warning is logged if it is missing. See `.env.example` for all env vars.
 - **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
 - **Block centroid**: `geo.py` derives it from `metadata.json` (anchor) or the tileset transform (ECEF → WGS84, iterative); there is no `.splat` fallback (`splat_reader.py` was removed as dead code).
 - **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development.
