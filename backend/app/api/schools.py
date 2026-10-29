@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import crud, schemas
 from ..database import get_db
-from .auth import get_current_user
+from .auth import get_current_admin
 
 router = APIRouter()
 
@@ -28,7 +28,7 @@ def read_school(school_id: UUID, db: Session = Depends(get_db)):
 def create_school(
     school: schemas.SchoolCreate,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user),
+    current_user: schemas.User = Depends(get_current_admin),
 ):
     try:
         db_school = crud.create_school(db=db, school=school)

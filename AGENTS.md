@@ -43,7 +43,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 - **MODELS_DIR**: env var, defined once in `database.py` (default `<repo>/3dmodels`); used by the `/static/3dmodels` mount and sync. Docker sets `/app/3dmodels`; a warning is logged if it is missing. See `.env.example` for all env vars.
 - **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
 - **Block centroid**: `geo.py` derives it from `metadata.json` (anchor) or the tileset transform (ECEF → WGS84, iterative); there is no `.splat` fallback (`splat_reader.py` was removed as dead code).
-- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development.
+- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development. Registration is open, but only admins (`users.is_admin`) can write: `get_current_admin` (403 "Admin privileges required") guards `POST` schools/sectors/blocks and `/sync/import`; inactive users get 401. `GET /auth/me` returns the current user. Passwords: 8+ chars, max 72 UTF-8 bytes (bcrypt). Promote a user with `cd backend && python -m app.cli make-admin <username>`. `lifespan` runs an idempotent `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin` for existing DBs — users are not rebuildable, never delete the DB to change a column.
 - **Tests**: Backend overrides `DATABASE_URL=duckdb:///:memory:` at module top. Frontend uses vitest + jsdom, setup in `src/test/setup.ts`.
 - **TypeScript strict**: `noUnusedLocals`, `noUnusedParameters` are errors – remove unused imports/vars.
 - **CORS**: allows `localhost:5173/5174` only – add new origins when dev server port changes.
@@ -64,7 +64,8 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 ## Public vs protected routes
 
 - **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
-- **Protected** (auth required): create panels (school/sector/block) and sync import via the admin top bar
+- **Protected** (admin required; non-admin gets 403): create panels (school/sector/block) and sync import via the admin top bar
+- **Authenticated** (any logged-in user): `GET /auth/me`
 
 ## 3D Visualization stack
 

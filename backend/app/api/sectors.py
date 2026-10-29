@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import crud, schemas
 from ..database import get_db
-from .auth import get_current_user
+from .auth import get_current_admin
 
 router = APIRouter()
 
@@ -33,7 +33,7 @@ def read_sector(sector_id: UUID, db: Session = Depends(get_db)):
 def create_sector(
     sector: schemas.SectorCreate,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user),
+    current_user: schemas.User = Depends(get_current_admin),
 ):
     school = crud.get_school_by_id(db, school_id=sector.school_id)
     if school is None:

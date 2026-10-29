@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import crud, schemas
 from ..database import MODELS_DIR, get_db
 from ..sync_service import FileSyncService
-from .auth import get_current_user
+from .auth import get_current_admin
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ router = APIRouter()
 
 
 @router.post("/sync/import")
-def import_filesystem_entities(db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_user)):
+def import_filesystem_entities(db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_admin)):
     """Import filesystem entities from 3dmodels directory structure."""
     try:
         sync_service = FileSyncService(str(MODELS_DIR))

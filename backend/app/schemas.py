@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 def _lat_lng_to_geometry(values):
@@ -111,14 +111,22 @@ class User(BaseModel):
     username: str
     email: EmailStr
     is_active: bool
+    is_admin: bool
     created_at: datetime
 
 
 class UserCreate(BaseModel):
-    username: str
+    username: str = Field(min_length=3, max_length=50)
     email: EmailStr
-    # 72 bytes is bcrypt's hard ceiling; longer passwords fail at hash time.
-    password: str = Field(max_length=72)
+    password: str = Field(min_length=8)
+
+    @field_validator("password")
+    @classmethod
+    def _bcrypt_limit(cls, v: str) -> str:
+        # 72 bytes is bcrypt's hard ceiling (bytes, not chars); longer passwords fail at hash time.
+        if len(v.encode()) > 72:
+            raise ValueError("password must be at most 72 bytes when UTF-8 encoded")
+        return v
 
 
 class Token(BaseModel):

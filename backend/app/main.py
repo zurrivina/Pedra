@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from . import models
 from .api import auth, blocks, schools, sectors, sync
@@ -13,10 +14,13 @@ from .database import MODELS_DIR, engine
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # ponytail: create_all instead of migrations — the DB is derived data,
-    # fully rebuildable from 3dmodels/ via POST /sync/import. Column changes
-    # on an existing database still require deleting databases/main.duckdb.
+    # ponytail: create_all instead of migrations. Catalog data is rebuildable
+    # from 3dmodels/ via POST /sync/import, but users are NOT: never delete the
+    # DB to change a column. create_all skips existing tables, so new columns
+    # on them need an explicit idempotent ALTER below.
     models.Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE"))
     yield
 
 
