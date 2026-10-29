@@ -26,7 +26,14 @@ async function throwApiError(response: Response): Promise<never> {
       window.dispatchEvent(new CustomEvent('pedra:unauthorized'))
     }
   }
+  // 403 (non-admin write) keeps the token: the user is still logged in.
   throw new Error(body?.detail ?? response.statusText)
+}
+
+export async function fetchMe(): Promise<{ username: string; email: string; is_admin: boolean }> {
+  const response = await fetch(`${baseUrl}/auth/me`, { headers: getAuthHeaders() })
+  if (!response.ok) await throwApiError(response)
+  return response.json()
 }
 
 export async function fetchSchools(): Promise<School[]> {

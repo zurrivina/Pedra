@@ -21,7 +21,7 @@ type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' 
 const HIT_PX = 24
 
 export default function MapShell() {
-  const { isAuthenticated, signOut } = useAuth()
+  const { isAuthenticated, isAdmin, username, signOut } = useAuth()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const modelLayerRef = useRef<ReturnType<typeof createModelLayer> | null>(null)
@@ -399,7 +399,7 @@ export default function MapShell() {
       {isEmpty && !loadError && (
         <div className="empty-state">
           <span>No data — import from 3dmodels/</span>
-          {isAuthenticated && (
+          {isAdmin && (
             <button className="sync-button" onClick={handleSync} disabled={syncLoading}>
               {syncLoading ? 'Syncing...' : 'Sync'}
             </button>
@@ -416,10 +416,16 @@ export default function MapShell() {
 
       {isAuthenticated && (
         <div className="admin-bar">
-          <button onClick={() => setActivePanel('create-school')}>Create school</button>
-          <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
-          <button onClick={() => setActivePanel('create-block')}>Create block</button>
-          <button onClick={() => setActivePanel('sync')}>Sync</button>
+          {isAdmin ? (
+            <>
+              <button onClick={() => setActivePanel('create-school')}>Create school</button>
+              <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
+              <button onClick={() => setActivePanel('create-block')}>Create block</button>
+              <button onClick={() => setActivePanel('sync')}>Sync</button>
+            </>
+          ) : (
+            username && <span>{username}</span>
+          )}
           <button className="logout-button" onClick={signOut}>Logout</button>
         </div>
       )}

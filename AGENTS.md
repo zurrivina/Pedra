@@ -64,7 +64,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 ## Public vs protected routes
 
 - **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
-- **Protected** (admin required; non-admin gets 403): create panels (school/sector/block) and sync import via the admin top bar
+- **Protected** (admin required; non-admin gets 403): create panels (school/sector/block) and sync import via the admin top bar, shown only when `isAdmin` (from `GET /auth/me`, loaded by `AuthContext`)
 - **Authenticated** (any logged-in user): `GET /auth/me`
 
 ## 3D Visualization stack
