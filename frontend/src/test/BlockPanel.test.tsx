@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import BlockPanel from '../components/BlockPanel'
 import { fetchBlockRoutes, type Block } from '../services/api'
 
@@ -37,11 +36,7 @@ describe('BlockPanel Component', () => {
   })
 
   const renderPanel = (block: Block = mockBlock, onClose = mockOnClose) => {
-    return render(
-      <MemoryRouter>
-        <BlockPanel block={block} onClose={onClose} />
-      </MemoryRouter>
-    )
+    return render(<BlockPanel block={block} onClose={onClose} />)
   }
 
   it('should render block fields: name, sector_name, school_name', async () => {

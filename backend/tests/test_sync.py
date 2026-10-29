@@ -17,24 +17,6 @@ def _setup_db():
     return sessionmaker(bind=engine)()
 
 
-def test_sync_flat_school():
-    db = _setup_db()
-    with tempfile.TemporaryDirectory() as tmpdir:
-        school_dir = Path(tmpdir) / "test_school"
-        school_dir.mkdir()
-        problems = [
-            {"name": "Alpha", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]},
-            {"name": "Beta", "grade": "7a", "height": 5.5, "positions": []},
-        ]
-        (school_dir / "problems.json").write_text(json.dumps(problems))
-
-        stats = FileSyncService(base_path=tmpdir).scan_and_sync(db)
-
-        assert stats["schools"] == 1
-        assert stats["routes"] == 2
-        assert crud.get_schools(db)[0].name == "Test School"
-
-
 def test_sync_hierarchical():
     db = _setup_db()
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -52,8 +34,8 @@ def test_sync_hierarchical():
 def test_sync_idempotent():
     db = _setup_db()
     with tempfile.TemporaryDirectory() as tmpdir:
-        school_dir = Path(tmpdir) / "school"
-        school_dir.mkdir()
+        school_dir = Path(tmpdir) / "school" / "sector" / "block"
+        school_dir.mkdir(parents=True)
         (school_dir / "problems.json").write_text(json.dumps([
             {"name": "R1", "grade": "6a", "height": 4.0, "positions": []}
         ]))
@@ -71,8 +53,8 @@ def test_sync_updates_existing_route_from_source():
     (grade edits and geometry fixes must propagate without wiping the DB)."""
     db = _setup_db()
     with tempfile.TemporaryDirectory() as tmpdir:
-        school_dir = Path(tmpdir) / "school"
-        school_dir.mkdir()
+        school_dir = Path(tmpdir) / "school" / "sector" / "block"
+        school_dir.mkdir(parents=True)
         problems_file = school_dir / "problems.json"
         problems_file.write_text(json.dumps([
             {"name": "R1", "grade": "6a", "height": 4.0, "positions": []}
@@ -132,8 +114,8 @@ def test_sync_failure_rolls_back_partial_import(monkeypatch):
     """A failed import must leave nothing behind: no partial commits."""
     db = _setup_db()
     with tempfile.TemporaryDirectory() as tmpdir:
-        school_dir = Path(tmpdir) / "school"
-        school_dir.mkdir()
+        school_dir = Path(tmpdir) / "school" / "sector" / "block"
+        school_dir.mkdir(parents=True)
         (school_dir / "problems.json").write_text(json.dumps([
             {"name": "R1", "grade": "6a", "height": 4.0, "positions": []}
         ]))

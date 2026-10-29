@@ -39,14 +39,6 @@ class FileSyncService:
             if school is None:
                 continue
 
-            # Flat layout: problems.json directly in school directory
-            if (school_path / "problems.json").exists():
-                stats["routes"] += self._sync_problems(
-                    db, school_path / "problems.json",
-                    school.id, school.name, None, None, None, None,
-                )
-                continue
-
             # Hierarchical layout: school/sector/block/problems.json
             for sector_path in school_path.iterdir():
                 if not sector_path.is_dir():
@@ -136,7 +128,7 @@ class FileSyncService:
                        school_id, school_name,
                        sector_id, sector_name,
                        block_id, block_name) -> int:
-        """Load problems.json and create routes. Works for both flat and hierarchical layouts."""
+        """Load problems.json and create routes."""
         from app.problems_reader import load_problems
 
         if not problems_file.exists():

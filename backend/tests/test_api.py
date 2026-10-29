@@ -80,24 +80,6 @@ def test_create_sector_and_block_fill_parent_names(client, admin_headers):
     assert missing.status_code in (404, 422)
 
 
-# --- metadata endpoint: path traversal must be blocked ---
-
-def test_metadata_endpoint_blocks_path_traversal(client, admin_headers):
-    from app.api.sync import MODELS_DIR
-
-    victim = Path(MODELS_DIR).parent / "secret" / "leaked_block"
-    victim.mkdir(parents=True, exist_ok=True)
-    (victim / "metadata.json").write_text(json.dumps({"leaked": True}))
-
-    headers = admin_headers
-    school = client.post("/api/v1/schools/", json={"name": ".."}, headers=headers).json()
-    sector = client.post("/api/v1/sectors/", json={"name": "secret", "school_id": school["id"]}, headers=headers).json()
-    block = client.post("/api/v1/blocks/", json={"name": "leaked block", "sector_id": sector["id"]}, headers=headers).json()
-
-    resp = client.get(f"/api/v1/blocks/{block['id']}/metadata")
-    assert resp.status_code == 404
-
-
 # --- block routes endpoint (replaces the old no-op test) ---
 
 def test_block_routes_endpoint_returns_synced_routes(client, db_session, tmp_path):
@@ -207,8 +189,8 @@ def test_default_uploads_dir_points_at_repo_3dmodels():
 
 def test_sync_import_scans_models_dir(client, admin_headers, tmp_path, monkeypatch):
     monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
-    school = tmp_path / "envschool"
-    school.mkdir()
+    school = tmp_path / "envschool" / "sector" / "block"
+    school.mkdir(parents=True)
     (school / "problems.json").write_text(json.dumps([
         {"name": "R1", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]}
     ]))

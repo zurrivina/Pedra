@@ -32,16 +32,16 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
 - **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
-- **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
+- **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, problems.json, metadata.json}`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
 ## Key conventions & gotchas
 
-- **DuckDB + SQLAlchemy**: `USE_POSTGRES=false` (default). SQLAlchemy `relationship()` defs are conditionally gated behind `USE_POSTGRES=true` — DuckDB does not support them.
+- **DuckDB + SQLAlchemy**: models in `models.py` declare `ForeignKey` columns only, no `relationship()` — DuckDB does not support them; parent names are denormalised (`school_name`, `sector_name`) and filled by CRUD.
 - **DuckDB access**: connections use `NullPool` and `get_db` holds a process-wide lock for the whole session — DuckDB cannot handle concurrent attaches, so DB sessions are serialized by design.
 - **Geometry**: stored as WKT strings in `geometry` column.
 - **MODELS_DIR**: env var, defined once in `database.py` (default `<repo>/3dmodels`); used by the `/static/3dmodels` mount and sync. Docker sets `/app/3dmodels`; a warning is logged if it is missing. See `.env.example` for all env vars.
-- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
+- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads each block's `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Only the hierarchical `{school}/{sector}/{block}/` layout is supported. Directory names → title-cased names (underscores → spaces).
 - **Block centroid**: `geo.py` derives it from `metadata.json` (anchor) or the tileset transform (ECEF → WGS84, iterative); there is no `.splat` fallback (`splat_reader.py` was removed as dead code).
 - **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development. Registration is open, but only admins (`users.is_admin`) can write: `get_current_admin` (403 "Admin privileges required") guards `POST` schools/sectors/blocks and `/sync/import`; inactive users get 401. `GET /auth/me` returns the current user. Passwords: 8+ chars, max 72 UTF-8 bytes (bcrypt). Promote a user with `cd backend && python -m app.cli make-admin <username>`. `lifespan` runs an idempotent `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin` for existing DBs — users are not rebuildable, never delete the DB to change a column.
 - **Tests**: Backend overrides `DATABASE_URL=duckdb:///:memory:` at module top. Frontend uses vitest + jsdom, setup in `src/test/setup.ts`.
@@ -72,7 +72,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
 - **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
 - **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 8` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
-- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (source type `raster-dem`, `encoding: 'terrarium'`, tiles from `https://tiles.mapterhorn.com/tilejson.json`) + hillshade layer + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 85`
+- **Terrain style** — PNOA ortofoto raster basemap (IGN WMTS over https) + Mapterhorn DEM (source type `raster-dem`, tiles from `https://tiles.mapterhorn.com/tilejson.json`, no hillshade layer) + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 90`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/+z)
   relative to the block centroid when the model loads — placement itself happens per
