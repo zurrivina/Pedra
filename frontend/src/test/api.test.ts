@@ -72,7 +72,7 @@ describe('API Service', () => {
 
       const result = await fetchSchools()
 
-      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/schools`)
+      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/schools/`)
       expect(result).toEqual(mockSchools)
     })
   })
@@ -88,7 +88,7 @@ describe('API Service', () => {
       await createSchool({ name: 'New School' })
 
       expect(global.fetch).toHaveBeenCalledWith(
-        `${baseUrl}/schools`,
+        `${baseUrl}/schools/`,
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({

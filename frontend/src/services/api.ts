@@ -30,7 +30,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function fetchSchools(): Promise<School[]> {
-  const response = await fetch(`${baseUrl}/schools`)
+  const response = await fetch(`${baseUrl}/schools/`)
   if (!response.ok) await throwApiError(response)
   return response.json()
 }
@@ -126,7 +126,7 @@ export async function login(username: string, password: string): Promise<{ acces
 }
 
 export async function createSchool(payload: Partial<School>): Promise<School> {
-  const response = await fetch(`${baseUrl}/schools`, {
+  const response = await fetch(`${baseUrl}/schools/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
@@ -136,7 +136,7 @@ export async function createSchool(payload: Partial<School>): Promise<School> {
 }
 
 export async function createSector(payload: Partial<Sector>): Promise<Sector> {
-  const response = await fetch(`${baseUrl}/sectors`, {
+  const response = await fetch(`${baseUrl}/sectors/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
@@ -146,7 +146,7 @@ export async function createSector(payload: Partial<Sector>): Promise<Sector> {
 }
 
 export async function createBlock(payload: Partial<Block>): Promise<Block> {
-  const response = await fetch(`${baseUrl}/blocks`, {
+  const response = await fetch(`${baseUrl}/blocks/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(payload),
