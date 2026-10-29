@@ -25,8 +25,8 @@ make lint     # frontend eslint
 docker compose up --build -d
 ```
 
-CI runs backend pytest plus frontend lint/test/build on every push/PR
-(`.github/workflows/ci.yml`).
+CI runs backend pytest, frontend lint/test/build and a docker compose smoke
+test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 
 ## Architecture
 
