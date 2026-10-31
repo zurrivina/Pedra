@@ -8,19 +8,18 @@ import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
-import SchoolPanel from './SchoolPanel'
-import SectorPanel from './SectorPanel'
-import BlockPanel from './BlockPanel'
 import CreateSchoolPanel from './CreateSchoolPanel'
 import CreateSectorPanel from './CreateSectorPanel'
 import CreateBlockPanel from './CreateBlockPanel'
 import SyncPanel from './SyncPanel'
 import HexelMenu from './HexelMenu'
-import BrowsePanel from './BrowsePanel'
+import InfoPanel from './InfoPanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
 const HIT_PX = 24
+// Close enough to inspect a block's textured model (maxZoom is 24).
+const BLOCK_ZOOM = 21
 
 export default function MapShell() {
   const { isAuthenticated, isAdmin, username, signOut } = useAuth()
@@ -392,16 +391,32 @@ export default function MapShell() {
   }, [blocks, flyToPoints])
 
   const handlePickBlock = useCallback((block: Block) => {
-    if (block.centroid_lng != null && block.centroid_lat != null) {
-      flyToPoints([[block.centroid_lng, block.centroid_lat]], 'blocks')
+    if (mapRef.current && block.centroid_lng != null && block.centroid_lat != null) {
+      mapRef.current.flyTo({ center: [block.centroid_lng, block.centroid_lat], zoom: BLOCK_ZOOM })
     }
     setSelected({ kind: 'block', block })
-  }, [flyToPoints])
+  }, [])
+
+  // Back to the school list: zoom out until school hexels show again (one zoom below the sectors band).
+  const handleBrowseRoot = useCallback(() => {
+    const map = mapRef.current
+    if (map) {
+      const maxZ = minZoomForBand('sectors', map.getCenter().lat) - 1
+      if (map.getZoom() > maxZ) map.flyTo({ zoom: maxZ })
+    }
+    setSelected(null)
+  }, [])
 
   const handleBrowseBlock = useCallback((block: Block) => {
     handlePickBlock(block)
     if (block.model_path) onLoadModel(block)
   }, [handlePickBlock, onLoadModel])
+
+  // Folding an open block row in the Info panel (going up a level) also unloads its model.
+  const leavingBlock = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => {
+    if (selected?.kind === 'block') handleUnloadModel()
+    fn(...args)
+  }
 
   return (
     <div className="map-shell">
@@ -472,30 +487,16 @@ export default function MapShell() {
         </div>
       )}
 
-      <BrowsePanel
+      <InfoPanel
         schools={schools}
         sectors={sectors}
         blocks={blocks}
         selected={selected}
-        onPickSchool={handlePickSchool}
-        onPickSector={handlePickSector}
+        onPickSchool={leavingBlock(handlePickSchool)}
+        onPickSector={leavingBlock(handlePickSector)}
         onPickBlock={handleBrowseBlock}
-        onClear={() => setSelected(null)}
+        onClear={leavingBlock(handleBrowseRoot)}
       />
-
-      {selected && (
-        <div className="detail-panel-overlay">
-          {selected.kind === 'school' && (
-            <SchoolPanel school={selected.school} sectors={sectors} onPickSector={handlePickSector} />
-          )}
-          {selected.kind === 'sector' && (
-            <SectorPanel sector={selected.sector} blocks={blocks} onPickBlock={handlePickBlock} />
-          )}
-          {selected.kind === 'block' && (
-            <BlockPanel block={selected.block} onClose={() => setSelected(null)} />
-          )}
-        </div>
-      )}
 
       {menu && (
         <HexelMenu

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import BlockPanel from '../components/BlockPanel'
 import { fetchBlockRoutes, type Block } from '../services/api'
 
@@ -28,26 +28,14 @@ describe('BlockPanel Component', () => {
     { id: 'route-3', name: 'Route 3', grade: null, grade_ss: null, length: null, height: null, block_id: 'block-1', geometry: null },
   ]
 
-  const mockOnClose = vi.fn()
-
   beforeEach(() => {
     vi.clearAllMocks()
     mockedFetchBlockRoutes.mockResolvedValue(mockRoutes)
   })
 
-  const renderPanel = (block: Block = mockBlock, onClose = mockOnClose) => {
-    return render(<BlockPanel block={block} onClose={onClose} />)
+  const renderPanel = (block: Block = mockBlock) => {
+    return render(<BlockPanel block={block} />)
   }
-
-  it('should render block fields: name, sector_name, school_name', async () => {
-    renderPanel()
-
-    await waitFor(() => {
-      expect(screen.getByText('Test Block')).toBeInTheDocument()
-      expect(screen.getByText(/sector: test sector/i)).toBeInTheDocument()
-      expect(screen.getByText(/school: test school/i)).toBeInTheDocument()
-    })
-  })
 
   it('should render routes list with name and grade', async () => {
     renderPanel()
@@ -70,15 +58,4 @@ describe('BlockPanel Component', () => {
     })
   })
 
-  it('should call onClose when close button is clicked', async () => {
-    renderPanel()
-
-    await waitFor(() => {
-      const closeButton = screen.getByRole('button', { name: /close/i })
-      expect(closeButton).toBeInTheDocument()
-      fireEvent.click(closeButton)
-    })
-
-    expect(mockOnClose).toHaveBeenCalled()
-  })
 })

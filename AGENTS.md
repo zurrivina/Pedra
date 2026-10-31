@@ -31,7 +31,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` renders `components/MapShell.tsx` inside an `ErrorBoundary` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels, collapsible `components/BrowsePanel.tsx` list of schools → sectors → blocks whose level is derived from `selected`); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
+- **`frontend/src/`** – `App.tsx` renders `components/MapShell.tsx` inside an `ErrorBoundary` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, create/sync overlay panels, collapsible left `components/InfoPanel.tsx`: a single tree schools → sectors → blocks → routes that expands in place, open rows derived from `selected`); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, problems.json, metadata.json}`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
@@ -63,7 +63,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 
 ## Public vs protected routes
 
-- **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
+- **Public** (no auth): `/` map browsing (schools/sectors/blocks + Info panel), register/login panel, list/detail APIs
 - **Protected** (admin required; non-admin gets 403): create panels (school/sector/block) and sync import via the admin top bar, shown only when `isAdmin` (from `GET /auth/me`, loaded by `AuthContext`)
 - **Authenticated** (any logged-in user): `GET /auth/me`
 
