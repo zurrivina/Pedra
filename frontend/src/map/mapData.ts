@@ -6,7 +6,7 @@ import type { FeatureCollection } from 'geojson'
 // --- H3 resolution math (Task 1) ---
 import { getHexagonEdgeLengthAvg } from 'h3-js'
 
-export const TARGET_CELL_PX = 8
+export const TARGET_CELL_PX = 48
 
 export function metersPerPixel(zoom: number, lat: number): number {
   return (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom)

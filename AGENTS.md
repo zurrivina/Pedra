@@ -71,7 +71,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
 - **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
-- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 8` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
+- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 48` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
 - **Terrain style** — PNOA ortofoto raster basemap (IGN WMTS over https) + Mapterhorn DEM (source type `raster-dem`, tiles from `https://tiles.mapterhorn.com/tilejson.json`, no hillshade layer) + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 90`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/+z)

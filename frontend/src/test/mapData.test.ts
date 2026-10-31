@@ -39,19 +39,19 @@ describe('cellWidthPx', () => {
 
 describe('resForZoom', () => {
   it('maps zoom to the resolution whose cell size fits the screen', () => {
-    expect(resForZoom(20, LAT)).toBe(15)
-    expect(resForZoom(19, LAT)).toBe(14)
-    expect(resForZoom(18, LAT)).toBe(14)
-    expect(resForZoom(17, LAT)).toBe(13)
-    expect(resForZoom(16, LAT)).toBe(12)
-    expect(resForZoom(15, LAT)).toBe(12)
-    expect(resForZoom(14, LAT)).toBe(11)
-    expect(resForZoom(13, LAT)).toBe(10)
-    expect(resForZoom(12, LAT)).toBe(9)
+    expect(resForZoom(20, LAT)).toBe(13)
+    expect(resForZoom(19, LAT)).toBe(13)
+    expect(resForZoom(18, LAT)).toBe(12)
+    expect(resForZoom(17, LAT)).toBe(11)
+    expect(resForZoom(16, LAT)).toBe(10)
+    expect(resForZoom(15, LAT)).toBe(10)
+    expect(resForZoom(14, LAT)).toBe(9)
+    expect(resForZoom(13, LAT)).toBe(8)
+    expect(resForZoom(12, LAT)).toBe(8)
   })
   it('takes latitude into account', () => {
-    expect(resForZoom(18, 0)).toBe(13)
-    expect(resForZoom(18, LAT)).toBe(14)
+    expect(resForZoom(15, 0)).toBe(9)
+    expect(resForZoom(15, LAT)).toBe(10)
   })
   it('picks the res with the smallest log distance to TARGET_CELL_PX, ties to the higher res', () => {
     const z = 15
