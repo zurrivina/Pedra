@@ -264,7 +264,11 @@ export default function MapShell() {
     const map = mapRef.current
     if (!map || points.length === 0) return
     const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]))
-    const camera = map.cameraForBounds(bounds, { padding: 60 })
+    // Points are centroids and hexels extend past them, so keep a 20% canvas margin per side.
+    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    const camera = map.cameraForBounds(bounds, {
+      padding: { top: h * 0.2, bottom: h * 0.2, left: w * 0.2, right: w * 0.2 },
+    })
     const center = bounds.getCenter()
     const minZ = minZoomForBand(nextBand, center.lat)
     const spread = bounds.getEast() !== bounds.getWest() || bounds.getNorth() !== bounds.getSouth()
