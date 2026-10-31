@@ -1,4 +1,4 @@
-.PHONY: install dev up down build lint test test-fe test-be clean
+.PHONY: install dev up down build lint test test-fe test-be optimize-models clean
 
 # --- Install ---
 install:
@@ -34,6 +34,11 @@ test-be:
 
 test-fe:
 	cd frontend && npx vitest run
+
+# --- 3D assets ---
+# Writes model.opt.glb next to each model.glb (env: MODEL_MAX_TRIANGLES, MODEL_TEXTURE_SIZE)
+optimize-models:
+	scripts/optimize-models.sh
 
 # --- Cleanup ---
 clean:

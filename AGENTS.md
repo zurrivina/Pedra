@@ -83,11 +83,14 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
   `mens/principal/{placas,biplano}` tiles use them and need their decoders (served
   locally) before they load. `GET /blocks/{id}/model` serves `model.opt.glb` when present,
   else the first `*.glb`. The layer renders on demand (no `triggerRepaint` loop)
-- **Asset pipeline**: never edit `model.glb`; write a compressed copy next to it
-  (output is gitignored, no package.json dependency):
-  `npx -y @gltf-transform/cli@4.1.1 optimize model.glb model.opt.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify-ratio 0.5 --simplify-error 0.001`
-  (elefante: 15.6 MB -> 2.6 MB, 500k -> 250k triangles, 4096px -> 2048px texture).
+- **Asset pipeline**: never edit `model.glb`; `make optimize-models` (`scripts/optimize-models.sh`)
+  writes a compressed `model.opt.glb` next to every block's `model.glb` (output is gitignored,
+  gltf-transform runs via `npx`, no package.json dependency). Budget per block via env:
+  `MODEL_MAX_TRIANGLES` (default 100000) and `MODEL_TEXTURE_SIZE` (default 1024 px); meshopt
+  geometry + WebP texture. Elefante: 15.6 MB -> 1.13 MB, 500k -> 100k triangles, 4096 -> 1024 px.
+  Planned: the site admin will be able to change this budget from the web UI (today env only).
   Follow-up: LOD / tile streaming is not implemented
+- **Zoom**: map `maxZoom` is fixed at 24 (MapLibre's cap) so users can get close to the model
 - **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and

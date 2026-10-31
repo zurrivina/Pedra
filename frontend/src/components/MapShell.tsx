@@ -322,6 +322,8 @@ export default function MapShell() {
       zoom: 13,
       pitch: 30,
       maxPitch: 90,
+      // MapLibre's hard cap; the default 22 stops short of the textured model.
+      maxZoom: 24,
     })
 
     mapRef.current = map
