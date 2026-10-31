@@ -1,8 +1,6 @@
 export type School = {
   id: string
   name: string
-  lat?: number | null
-  lng?: number | null
   geometry?: string | null
   created_at?: string
 }
@@ -24,6 +22,9 @@ async function throwApiError(response: Response): Promise<never> {
   const body = await response.json().catch(() => null) as { detail?: string } | null
   if (response.status === 401) {
     localStorage.removeItem('pedra_access_token')
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pedra:unauthorized'))
+    }
   }
   throw new Error(body?.detail ?? response.statusText)
 }
@@ -34,18 +35,11 @@ export async function fetchSchools(): Promise<School[]> {
   return response.json()
 }
 
-export async function fetchSchoolById(id: string): Promise<School> {
-  const response = await fetch(`${baseUrl}/schools/${encodeURIComponent(id)}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
 export type Sector = {
   id: string
   school_id: string
   name: string
-  lat?: number | null
-  lng?: number | null
+  school_name?: string
   geometry?: string | null
   created_at?: string
 }
@@ -60,8 +54,8 @@ export type Block = {
   geometry?: string | null
   model_path?: string | null
   h3_index?: string | null
-  centroid_lat?: number | null
-  centroid_lng?: number | null
+  centroid_lat: number
+  centroid_lng: number
   created_at?: string
 }
 
@@ -80,12 +74,6 @@ export async function fetchSectors(schoolId?: string): Promise<Sector[]> {
   const params = new URLSearchParams()
   if (schoolId) params.append('school_id', schoolId)
   const response = await fetch(`${baseUrl}/sectors/?${params}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function fetchSectorById(id: string): Promise<Sector> {
-  const response = await fetch(`${baseUrl}/sectors/${encodeURIComponent(id)}`)
   if (!response.ok) await throwApiError(response)
   return response.json()
 }
@@ -109,6 +97,15 @@ export async function fetchBlockRoutes(blockId: string): Promise<Route[]> {
   const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/routes`)
   if (!response.ok) await throwApiError(response)
   return response.json()
+}
+
+// The backend resolves the .glb filename (the browser cannot list a directory)
+// and returns a root-relative static path; the loader needs an absolute URL.
+export async function fetchBlockModelUrl(blockId: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/model`)
+  if (!response.ok) await throwApiError(response)
+  const { url } = await response.json() as { url: string }
+  return new URL(url, new URL(baseUrl).origin).href
 }
 
 export async function login(username: string, password: string): Promise<{ access_token: string; token_type: string }> {
@@ -164,12 +161,6 @@ export async function register(username: string, email: string, password: string
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, email, password }),
   })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function fetchBlockMetadata(id: string): Promise<Record<string, unknown>> {
-  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(id)}/metadata`)
   if (!response.ok) await throwApiError(response)
   return response.json()
 }

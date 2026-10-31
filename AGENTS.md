@@ -31,8 +31,7 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` routes (`/blocks/:blockId/viewer` for 3D), `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `components/ProtectedRoute.tsx`, pages in `pages/`
-- **`frontend/src/pages/BlockViewer.tsx`** – 3D viewer: MapLibre + three.js custom layer, renders `.glb` tiles with route line overlays (WKT LINESTRINGZ)
+- **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
@@ -63,18 +62,24 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 
 ## Public vs protected routes
 
-- **Public** (no auth): school/sector/block list/detail, register, login
-- **Protected** (auth required): create forms, sync import
+- **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
+- **Protected** (auth required): create panels (school/sector/block) and sync import via the admin top bar
 
 ## 3D Visualization stack
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
-- **three.js** for 3D rendering (custom MapLibre custom layer)
+- **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
+- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 8` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
+- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (source type `raster-dem`, `encoding: 'terrarium'`, tiles from `https://tiles.mapterhorn.com/tilejson.json`) + hillshade layer + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 85`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
-- **Routes**: WKT LINESTRINGZ format, converted to Mercator coordinates at render time
+- **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/+z)
+  relative to the block centroid when the model loads — placement itself happens per
+  frame in `render()`
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
-- **Loaders**: DRACOLoader + KTX2Loader are bundled from `three/examples` (no CDN)
-- **Altitudes**: the model is anchored at ground (z=0) and route vertices use
+- **Loaders**: plain `GLTFLoader` only — `mens/faro/elefante/model.glb` is uncompressed.
+  `mens/principal/{placas,biplano}` tiles use Draco/KTX2/meshopt and need their decoders
+  registered before they load
+- **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and
   break zooming

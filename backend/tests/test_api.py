@@ -150,6 +150,70 @@ def test_block_routes_endpoint_returns_synced_routes(client, db_session, tmp_pat
     assert routes[0]["block_name"] == "Block"
 
 
+# --- block model endpoint: the browser cannot list a directory, so the
+# --- backend must resolve the .glb filename ---
+
+def test_block_model_endpoint_returns_glb_url(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    block_dir = tmp_path / "school" / "sector" / "block"
+    block_dir.mkdir(parents=True)
+    (block_dir / "problems.json").write_text(json.dumps([
+        {"name": "R1", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]}
+    ]))
+    (block_dir / "model.glb").write_bytes(b"glTF")
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+    db_session.commit()
+
+    block = db_session.query(models.Block).first()
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
+    assert resp.status_code == 200
+    assert resp.json()["url"] == "/static/3dmodels/school/sector/block/model.glb"
+
+
+def test_block_model_endpoint_falls_back_to_root_tile(client, db_session, tmp_path, monkeypatch):
+    """Blocks exported as 3D Tiles keep the model at tiles/0/0/0/0.glb."""
+    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    block_dir = tmp_path / "school" / "sector" / "block"
+    tile = block_dir / "tiles" / "0" / "0" / "0" / "0.glb"
+    tile.parent.mkdir(parents=True)
+    tile.write_bytes(b"glTF")
+    (block_dir / "problems.json").write_text(json.dumps([]))
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+    db_session.commit()
+
+    block = db_session.query(models.Block).first()
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
+    assert resp.status_code == 200
+    assert resp.json()["url"] == "/static/3dmodels/school/sector/block/tiles/0/0/0/0.glb"
+
+
+def test_block_model_endpoint_404_when_block_has_no_glb(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.sync.UPLOADS_DIR", tmp_path.resolve())
+    block_dir = tmp_path / "school" / "sector" / "block"
+    block_dir.mkdir(parents=True)
+    (block_dir / "problems.json").write_text(json.dumps([]))
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+    db_session.commit()
+
+    block = db_session.query(models.Block).first()
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Block has no 3D model"
+
+
+def test_block_model_endpoint_blocks_path_traversal(client, tmp_path):
+    headers = _auth_headers(client)
+    school = client.post("/api/v1/schools/", json={"name": "S1"}, headers=headers).json()
+    sector = client.post("/api/v1/sectors/", json={"name": "Sec1", "school_id": school["id"]}, headers=headers).json()
+    block = client.post("/api/v1/blocks/", json={
+        "name": "B1", "sector_id": sector["id"], "model_path": "../..",
+    }, headers=headers).json()
+
+    resp = client.get(f"/api/v1/blocks/{block['id']}/model")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Block has no 3D model"
+
+
 # --- default UPLOADS_DIR resolves to the repo's 3dmodels/ ---
 
 def test_default_uploads_dir_points_at_repo_3dmodels():

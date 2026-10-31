@@ -28,6 +28,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token])
 
+  // Listen for 401 demotion events from API calls
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setToken(null)
+      setError(null)
+    }
+
+    window.addEventListener('pedra:unauthorized', handleUnauthorized)
+    return () => {
+      window.removeEventListener('pedra:unauthorized', handleUnauthorized)
+    }
+  }, [])
+
   const signIn = async (username: string, password: string) => {
     try {
       const response = await apiLogin(username, password)

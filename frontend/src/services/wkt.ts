@@ -1,4 +1,4 @@
-// WKT helpers shared by 3D viewer route rendering.
+// WKT helpers shared by model layer rendering.
 
 export function parseLineStringZ(wkt: string): [number, number, number][] {
   const match = wkt.match(/LINESTRINGZ\((.+)\)/)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { login, fetchSchools, createSchool } from '../services/api'
+import { login, fetchSchools, createSchool, fetchBlockModelUrl } from '../services/api'
 
 const mockFetch = vi.fn()
 global.fetch = mockFetch
@@ -97,6 +97,31 @@ describe('API Service', () => {
         })
       )
       localStorage.removeItem('pedra_access_token')
+    })
+  })
+
+  describe('fetchBlockModelUrl', () => {
+    it('should resolve the static path against the API origin', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ url: '/static/3dmodels/school/sector/block/model.glb' }),
+      })
+
+      const result = await fetchBlockModelUrl('blk-1')
+
+      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/blocks/blk-1/model`)
+      expect(result).toBe('http://localhost:10000/static/3dmodels/school/sector/block/model.glb')
+    })
+
+    it('should throw the backend detail when the block has no model', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: () => Promise.resolve({ detail: 'Block has no 3D model' }),
+      })
+
+      await expect(fetchBlockModelUrl('blk-1')).rejects.toThrow('Block has no 3D model')
     })
   })
 })
