@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { fetchBlockRoutes, type Block, type Route } from '../services/api'
 
-export default function BlockPanel({ block, onClose }: { block: Block; onClose: () => void }) {
+// Inline content of an open block row in InfoPanel: its routes.
+export default function BlockPanel({ block }: { block: Block }) {
   const [routes, setRoutes] = useState<Route[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -26,16 +27,7 @@ export default function BlockPanel({ block, onClose }: { block: Block; onClose: 
   }, [block.id])
 
   return (
-    <div className="detail-panel">
-      <div className="detail-panel-header">
-        <h3>{block.name}</h3>
-        <button className="detail-panel-close" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </div>
-      <div className="detail-panel-meta">Sector: {block.sector_name ?? block.sector_id}</div>
-      <div className="detail-panel-meta">School: {block.school_name ?? block.school_id}</div>
-
+    <div className="info-block">
       {loading ? (
         <div className="detail-panel-loading">Loading routes…</div>
       ) : error ? (

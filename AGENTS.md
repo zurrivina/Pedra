@@ -25,27 +25,28 @@ make lint     # frontend eslint
 docker compose up --build -d
 ```
 
-CI runs backend pytest plus frontend lint/test/build on every push/PR
-(`.github/workflows/ci.yml`).
+CI runs backend pytest, frontend lint/test/build and a docker compose smoke
+test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` has 1 route: `/` → `components/MapShell.tsx` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
-- **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, routes.parquet, metadata.json}` or flat `{school}/problems.json`
+- **`frontend/src/`** – `App.tsx` renders `components/MapShell.tsx` inside an `ErrorBoundary` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, create/sync overlay panels, collapsible left `components/InfoPanel.tsx`: a single tree schools → sectors → blocks → routes that expands in place, open rows derived from `selected`); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
+- **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, problems.json, metadata.json}`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 
 ## Key conventions & gotchas
 
-- **DuckDB + SQLAlchemy**: `USE_POSTGRES=false` (default). SQLAlchemy `relationship()` defs are conditionally gated behind `USE_POSTGRES=true` — DuckDB does not support them.
+- **DuckDB + SQLAlchemy**: models in `models.py` declare `ForeignKey` columns only, no `relationship()` — DuckDB does not support them; parent names are denormalised (`school_name`, `sector_name`) and filled by CRUD.
 - **DuckDB access**: connections use `NullPool` and `get_db` holds a process-wide lock for the whole session — DuckDB cannot handle concurrent attaches, so DB sessions are serialized by design.
 - **Geometry**: stored as WKT strings in `geometry` column.
-- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads `routes.parquet` or `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Supports both flat (`{school}/problems.json`) and hierarchical layouts. Directory names → title-cased names (underscores → spaces).
+- **MODELS_DIR**: env var, defined once in `database.py` (default `<repo>/3dmodels`); used by the `/static/3dmodels` mount and sync. Docker sets `/app/3dmodels`; a warning is logged if it is missing. See `.env.example` for all env vars.
+- **Sync**: `POST /api/v1/sync/import` scans `3dmodels/` hierarchy, reads each block's `problems.json`, upserts — files are the source of truth: existing routes/blocks are refreshed in place (mutable fields, location, H3) instead of being duplicated or wiped. Only the hierarchical `{school}/{sector}/{block}/` layout is supported. Directory names → title-cased names (underscores → spaces).
 - **Block centroid**: `geo.py` derives it from `metadata.json` (anchor) or the tileset transform (ECEF → WGS84, iterative); there is no `.splat` fallback (`splat_reader.py` was removed as dead code).
-- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development.
+- **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development. Registration is open, but only admins (`users.is_admin`) can write: `get_current_admin` (403 "Admin privileges required") guards `POST` schools/sectors/blocks and `/sync/import`; inactive users get 401. `GET /auth/me` returns the current user. Passwords: 8+ chars, max 72 UTF-8 bytes (bcrypt). Promote a user (who must register first) with `cd backend && poetry run python -m app.cli make-admin <username>`, or in Docker `docker compose exec backend python -m app.cli make-admin <username>`. `lifespan` runs an idempotent `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin` for existing DBs — users are not rebuildable, never delete the DB to change a column.
 - **Tests**: Backend overrides `DATABASE_URL=duckdb:///:memory:` at module top. Frontend uses vitest + jsdom, setup in `src/test/setup.ts`.
 - **TypeScript strict**: `noUnusedLocals`, `noUnusedParameters` are errors – remove unused imports/vars.
-- **CORS**: allows `localhost:5173/5174` only – add new origins when dev server port changes.
+- **CORS**: origins come from `CORS_ORIGINS` (comma-separated; default `localhost:5173/5174`) – set it when the dev server port or deploy origin changes.
 
 ## Status
 
@@ -62,23 +63,34 @@ CI runs backend pytest plus frontend lint/test/build on every push/PR
 
 ## Public vs protected routes
 
-- **Public** (no auth): `/` map browsing (schools/sectors/blocks + detail panels), register/login panel, list/detail APIs
-- **Protected** (auth required): create panels (school/sector/block) and sync import via the admin top bar
+- **Public** (no auth): `/` map browsing (schools/sectors/blocks + Info panel), register/login panel, list/detail APIs
+- **Protected** (admin required; non-admin gets 403): create panels (school/sector/block) and sync import via the admin top bar, shown only when `isAdmin` (from `GET /auth/me`, loaded by `AuthContext`)
+- **Authenticated** (any logged-in user): `GET /auth/me`
 
 ## 3D Visualization stack
 
 - **MapLibre GL JS** for 2D maps (replaced Leaflet)
 - **three.js** for 3D rendering — custom MapLibre custom layer in `frontend/src/map/modelLayer.ts` (terrain-anchored GLB + WKT route lines, one model at a time)
-- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 8` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; cells render as hexagon polygons (fill + line + label layers) and clicking one opens the hexel menu
-- **Terrain style** — OSM raster basemap + Mapterhorn terrarium DEM (source type `raster-dem`, `encoding: 'terrarium'`, tiles from `https://tiles.mapterhorn.com/tilejson.json`) + hillshade layer + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 85`
+- **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 48` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; each entity (school/sector/block) renders as ONE merged MultiPolygon (`cellsToMultiPolygon`): `groupCells` collects the entity's cells and `joinCells` links disconnected parts with the shortest `gridPathCells` path (Prim-style; skipped if h3 throws), so path cells are clickable too; one label per entity, clicking a cell opens the hexel menu. Picking an entity flies to the next level: `cameraForBounds` over its children, zoom clamped to at least `minZoomForBand(nextBand, lat)` (school -> sectors, sector/block -> blocks)
+- **Terrain style** — PNOA ortofoto raster basemap (IGN WMTS over https) + Mapterhorn DEM (source type `raster-dem`, tiles from `https://tiles.mapterhorn.com/tilejson.json`, no hillshade layer) + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 90`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
 - **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/+z)
   relative to the block centroid when the model loads — placement itself happens per
   frame in `render()`
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
-- **Loaders**: plain `GLTFLoader` only — `mens/faro/elefante/model.glb` is uncompressed.
-  `mens/principal/{placas,biplano}` tiles use Draco/KTX2/meshopt and need their decoders
-  registered before they load
+- **Loaders**: one shared `GLTFLoader` with `MeshoptDecoder` registered (handles
+  `model.opt.glb`, WebP textures are native). Draco/KTX2 are NOT registered:
+  `mens/principal/{placas,biplano}` tiles use them and need their decoders (served
+  locally) before they load. `GET /blocks/{id}/model` serves `model.opt.glb` when present,
+  else the first `*.glb`. The layer renders on demand (no `triggerRepaint` loop)
+- **Asset pipeline**: never edit `model.glb`; `make optimize-models` (`scripts/optimize-models.sh`)
+  writes a compressed `model.opt.glb` next to every block's `model.glb` (output is gitignored,
+  gltf-transform runs via `npx`, no package.json dependency). Budget per block via env:
+  `MODEL_MAX_TRIANGLES` (default 100000) and `MODEL_TEXTURE_SIZE` (default 1024 px); meshopt
+  geometry + WebP texture. Elefante: 15.6 MB -> 1.13 MB, 500k -> 100k triangles, 4096 -> 1024 px.
+  Planned: the site admin will be able to change this budget from the web UI (today env only).
+  Follow-up: LOD / tile streaming is not implemented
+- **Zoom**: map `maxZoom` is fixed at 24 (MapLibre's cap) so users can get close to the model
 - **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and

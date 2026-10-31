@@ -279,15 +279,6 @@
 }
 
 /* Detail panels */
-.detail-panel-overlay {
-  position: fixed;
-  top: 60px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 1000;
-  pointer-events: none;
-}
-
 .detail-panel {
   pointer-events: auto;
   background: white;
@@ -507,4 +498,161 @@
   font-size: 13px;
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
   max-width: 320px;
+}
+
+/* Phones: panels become bottom sheets, 44px touch targets, menu pinned in viewport */
+@media (max-width: 640px) {
+  .overlay-panel {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .overlay-panel > * {
+    width: 100%;
+    max-width: none;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .detail-panel {
+    width: 100%;
+    max-height: 60vh;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .admin-bar {
+    flex-wrap: wrap;
+  }
+
+  /* bottom sheet above the model chip */
+  .info-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    width: auto;
+    padding: 0 8px;
+    max-height: 50vh;
+  }
+
+  .info-body {
+    border-radius: 12px 12px 0 0;
+  }
+
+  button,
+  input {
+    min-height: 44px;
+  }
+
+  .detail-panel-close {
+    min-width: 44px;
+  }
+
+  /* inline left/top from the click point are overridden so the menu cannot leave the screen */
+  .hexel-menu {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: 8px;
+    min-width: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  .hexel-menu-close {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
+/* Info panel: left side tree of schools > sectors > blocks > routes */
+.info-panel {
+  position: fixed;
+  top: 64px;
+  left: 16px;
+  bottom: 72px;
+  z-index: 1000;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.info-toggle,
+.info-body {
+  pointer-events: auto;
+}
+
+.info-toggle {
+  background: white;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+/* explicit text color: the global theme (index.css) is white text */
+.info-body {
+  background: white;
+  color: #111827;
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.info-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-tree .info-tree {
+  margin: 4px 0 4px 12px;
+  padding-left: 8px;
+  border-left: 2px solid #e5e7eb;
+}
+
+.info-row {
+  width: 100%;
+  text-align: left;
+  background: #f9fafb;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.info-row::before {
+  content: '▸ ';
+  color: #6b7280;
+}
+
+.info-row[aria-expanded="true"] {
+  font-weight: 600;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.info-row[aria-expanded="true"]::before {
+  content: '▾ ';
+}
+
+.info-block {
+  margin: 6px 0 6px 12px;
+}
+
+.info-body .detail-panel-meta {
+  margin: 4px 0 0 12px;
 }

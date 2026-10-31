@@ -2,26 +2,27 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
-import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, FLY_Z, type MapCell, type EntityRef, type Names } from '../map/mapData'
+import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
+import type { Selected } from '../map/browse'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
-import SchoolPanel from './SchoolPanel'
-import SectorPanel from './SectorPanel'
-import BlockPanel from './BlockPanel'
 import CreateSchoolPanel from './CreateSchoolPanel'
 import CreateSectorPanel from './CreateSectorPanel'
 import CreateBlockPanel from './CreateBlockPanel'
 import SyncPanel from './SyncPanel'
 import HexelMenu from './HexelMenu'
+import InfoPanel from './InfoPanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
 const HIT_PX = 24
+// Close enough to inspect a block's textured model (maxZoom is 24).
+const BLOCK_ZOOM = 21
 
 export default function MapShell() {
-  const { isAuthenticated, signOut } = useAuth()
+  const { isAuthenticated, isAdmin, username, signOut } = useAuth()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const modelLayerRef = useRef<ReturnType<typeof createModelLayer> | null>(null)
@@ -34,12 +35,7 @@ export default function MapShell() {
   const [syncLoading, setSyncLoading] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
 
-  type SelectedEntity =
-    | { kind: 'school'; school: School }
-    | { kind: 'sector'; sector: Sector }
-    | { kind: 'block'; block: Block }
-    | null
-  const [selected, setSelected] = useState<SelectedEntity>(null)
+  const [selected, setSelected] = useState<Selected>(null)
 
   const [menu, setMenu] = useState<{ x: number; y: number; cell: MapCell } | null>(null)
   const [loadedBlock, setLoadedBlock] = useState<Block | null>(null)
@@ -259,14 +255,30 @@ export default function MapShell() {
     setMenu(null)
   }, [])
 
-  const onZoomTo = useCallback((entity: EntityRef) => {
-    if (!mapRef.current) return
-    mapRef.current.flyTo({
-      center: [entity.lng, entity.lat],
-      zoom: FLY_Z[entity.kind],
+  // Fit the given points, but never below the zoom where the next band's hexels show.
+  const flyToPoints = useCallback((points: [number, number][], nextBand: ResBand) => {
+    const map = mapRef.current
+    if (!map || points.length === 0) return
+    const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]))
+    // Points are centroids and hexels extend past them, so keep a 20% canvas margin per side.
+    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    const camera = map.cameraForBounds(bounds, {
+      padding: { top: h * 0.2, bottom: h * 0.2, left: w * 0.2, right: w * 0.2 },
     })
-    setMenu(null)
+    const center = bounds.getCenter()
+    const minZ = minZoomForBand(nextBand, center.lat)
+    const spread = bounds.getEast() !== bounds.getWest() || bounds.getNorth() !== bounds.getSouth()
+    map.flyTo({ center, zoom: Math.max(spread && camera?.zoom != null ? camera.zoom : 0, minZ) })
   }, [])
+
+  const onZoomTo = useCallback((entity: EntityRef) => {
+    const owned = dataRef.current.blocks.filter((b) =>
+      b.centroid_lat != null && b.centroid_lng != null &&
+      (entity.kind === 'block' ? b.id === entity.id : entity.kind === 'sector' ? b.sector_id === entity.id : b.school_id === entity.id))
+    const points = owned.map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
+    flyToPoints(points.length ? points : [[entity.lng, entity.lat]], entity.kind === 'school' ? 'sectors' : 'blocks')
+    setMenu(null)
+  }, [flyToPoints])
 
   const onLoadModel = useCallback(async (block: Block) => {
     setModelError(null)
@@ -306,6 +318,8 @@ export default function MapShell() {
       zoom: 13,
       pitch: 30,
       maxPitch: 90,
+      // MapLibre's hard cap; the default 22 stops short of the textured model.
+      maxZoom: 24,
     })
 
     mapRef.current = map
@@ -361,31 +375,48 @@ export default function MapShell() {
 
   const isEmpty = schools.length === 0 && sectors.length === 0 && blocks.length === 0 && !loadError
 
+  const centroidsOf = (list: Block[]) =>
+    list
+      .filter((b) => b.centroid_lat != null && b.centroid_lng != null)
+      .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
+
+  const handlePickSchool = useCallback((school: School) => {
+    flyToPoints(centroidsOf(blocks.filter((b) => b.school_id === school.id)), 'sectors')
+    setSelected({ kind: 'school', school })
+  }, [blocks, flyToPoints])
+
   const handlePickSector = useCallback((sector: Sector) => {
-    const sectorBlocks = blocks.filter((b) => b.sector_id === sector.id)
-    const validBlocks = sectorBlocks.filter((b) => b.centroid_lat != null && b.centroid_lng != null)
-    if (validBlocks.length > 0 && mapRef.current) {
-      const latSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lat ?? 0), 0)
-      const lngSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lng ?? 0), 0)
-      const lat = latSum / validBlocks.length
-      const lng = lngSum / validBlocks.length
-      mapRef.current.flyTo({
-        center: [lng, lat],
-        zoom: FLY_Z.sector,
-      })
-    }
+    flyToPoints(centroidsOf(blocks.filter((b) => b.sector_id === sector.id)), 'blocks')
     setSelected({ kind: 'sector', sector })
-  }, [blocks])
+  }, [blocks, flyToPoints])
 
   const handlePickBlock = useCallback((block: Block) => {
     if (mapRef.current && block.centroid_lng != null && block.centroid_lat != null) {
-      mapRef.current.flyTo({
-        center: [block.centroid_lng, block.centroid_lat],
-        zoom: FLY_Z.block,
-      })
+      mapRef.current.flyTo({ center: [block.centroid_lng, block.centroid_lat], zoom: BLOCK_ZOOM })
     }
     setSelected({ kind: 'block', block })
   }, [])
+
+  // Back to the school list: zoom out until school hexels show again (one zoom below the sectors band).
+  const handleBrowseRoot = useCallback(() => {
+    const map = mapRef.current
+    if (map) {
+      const maxZ = minZoomForBand('sectors', map.getCenter().lat) - 1
+      if (map.getZoom() > maxZ) map.flyTo({ zoom: maxZ })
+    }
+    setSelected(null)
+  }, [])
+
+  const handleBrowseBlock = useCallback((block: Block) => {
+    handlePickBlock(block)
+    if (block.model_path) onLoadModel(block)
+  }, [handlePickBlock, onLoadModel])
+
+  // Folding an open block row in the Info panel (going up a level) also unloads its model.
+  const leavingBlock = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => {
+    if (selected?.kind === 'block') handleUnloadModel()
+    fn(...args)
+  }
 
   return (
     <div className="map-shell">
@@ -399,7 +430,7 @@ export default function MapShell() {
       {isEmpty && !loadError && (
         <div className="empty-state">
           <span>No data — import from 3dmodels/</span>
-          {isAuthenticated && (
+          {isAdmin && (
             <button className="sync-button" onClick={handleSync} disabled={syncLoading}>
               {syncLoading ? 'Syncing...' : 'Sync'}
             </button>
@@ -416,10 +447,16 @@ export default function MapShell() {
 
       {isAuthenticated && (
         <div className="admin-bar">
-          <button onClick={() => setActivePanel('create-school')}>Create school</button>
-          <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
-          <button onClick={() => setActivePanel('create-block')}>Create block</button>
-          <button onClick={() => setActivePanel('sync')}>Sync</button>
+          {isAdmin ? (
+            <>
+              <button onClick={() => setActivePanel('create-school')}>Create school</button>
+              <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
+              <button onClick={() => setActivePanel('create-block')}>Create block</button>
+              <button onClick={() => setActivePanel('sync')}>Sync</button>
+            </>
+          ) : (
+            username && <span>{username}</span>
+          )}
           <button className="logout-button" onClick={signOut}>Logout</button>
         </div>
       )}
@@ -450,19 +487,16 @@ export default function MapShell() {
         </div>
       )}
 
-      {selected && (
-        <div className="detail-panel-overlay">
-          {selected.kind === 'school' && (
-            <SchoolPanel school={selected.school} sectors={sectors} onPickSector={handlePickSector} />
-          )}
-          {selected.kind === 'sector' && (
-            <SectorPanel sector={selected.sector} blocks={blocks} onPickBlock={handlePickBlock} />
-          )}
-          {selected.kind === 'block' && (
-            <BlockPanel block={selected.block} onClose={() => setSelected(null)} />
-          )}
-        </div>
-      )}
+      <InfoPanel
+        schools={schools}
+        sectors={sectors}
+        blocks={blocks}
+        selected={selected}
+        onPickSchool={leavingBlock(handlePickSchool)}
+        onPickSector={leavingBlock(handlePickSector)}
+        onPickBlock={handleBrowseBlock}
+        onClear={leavingBlock(handleBrowseRoot)}
+      />
 
       {menu && (
         <HexelMenu

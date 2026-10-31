@@ -1,30 +1,35 @@
+import logging
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from . import models
 from .api import auth, blocks, schools, sectors, sync
-from .database import engine
+from .database import MODELS_DIR, engine
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # ponytail: create_all instead of migrations — the DB is derived data,
-    # fully rebuildable from 3dmodels/ via POST /sync/import. Column changes
-    # on an existing database still require deleting databases/main.duckdb.
+    # ponytail: create_all instead of migrations. Catalog data is rebuildable
+    # from 3dmodels/ via POST /sync/import, but users are NOT: never delete the
+    # DB to change a column. create_all skips existing tables, so new columns
+    # on them need an explicit idempotent ALTER below.
     models.Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE"))
     yield
 
 
 app = FastAPI(title="Pedra Backend", version="0.1.0", lifespan=lifespan)
 
-_3dmodels_path = Path(__file__).resolve().parents[2] / "3dmodels"
-if _3dmodels_path.is_dir():
-    app.mount("/static/3dmodels", StaticFiles(directory=str(_3dmodels_path)), name="3dmodels")
+if MODELS_DIR.is_dir():
+    app.mount("/static/3dmodels", StaticFiles(directory=str(MODELS_DIR)), name="3dmodels")
+else:
+    logging.getLogger(__name__).warning("MODELS_DIR %s is not a directory; /static/3dmodels is disabled", MODELS_DIR)
 
 _origins = os.getenv(
     "CORS_ORIGINS",

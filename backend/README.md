@@ -23,7 +23,7 @@ Backend API for Pedra using FastAPI and DuckDB. Handles data model CRUD (schools
 - `app/crud.py`: DB operations
 - `app/sync_service.py`: imports `3dmodels/` into the DB (additive, one transaction)
 - `app/problems_reader.py`: parses/normalizes `problems.json` → WKT routes
-- `app/splat_reader.py` / `app/geo.py`: block location + H3 from `.splat`/`metadata.json`
+- `app/geo.py`: block location + H3 from `metadata.json` / tileset transform
 - `app/api/*.py`: routers for schools/sectors/blocks/auth/sync
 
 ## Usage
@@ -48,13 +48,13 @@ poetry run pytest -q
 
 - `SECRET_KEY` (required): signs JWT tokens
 - `DATABASE_URL`: defaults to `<repo-root>/databases/main.duckdb`
-- `UPLOADS_DIR`: defaults to `<repo-root>/3dmodels`
+- `MODELS_DIR`: root of the 3dmodels tree (static mount + sync); defaults to `<repo-root>/3dmodels`
 - `CORS_ORIGINS`: comma-separated; defaults to localhost:5173/5174 dev origins
 
 ## Important Endpoints
 
-- `GET /api/v1/schools`, `/sectors`, `/blocks`, `/blocks/{id}/routes`, `/blocks/{id}/metadata` (public)
-- `POST /api/v1/schools`, `/sectors`, `/blocks`, `/sync/import` (auth)
+- `GET /api/v1/schools`, `/sectors`, `/blocks`, `/blocks/{id}/routes` (public)
+- `POST /api/v1/schools`, `/sectors`, `/blocks`, `/sync/import` (admin only)
 - `POST /api/v1/auth/register`, `/auth/token`
 - `GET /api/v1/health`
 
@@ -62,4 +62,5 @@ poetry run pytest -q
 
 - Static content is served from `/static/3dmodels/` (no auth, by design).
 - `databases/main.duckdb` is derived data: delete it and re-run the sync import to rebuild. Column changes require exactly that.
+- Promote an admin (user must register first): `poetry run python -m app.cli make-admin <username>`; in Docker: `docker compose exec backend python -m app.cli make-admin <username>`.
 - To run with Docker, use `docker-compose.yml` in the repo root.

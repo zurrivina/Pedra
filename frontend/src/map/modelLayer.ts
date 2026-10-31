@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { Block, Route } from '../services/api'
 import { fetchBlockModelUrl } from '../services/api'
 import { parseLineStringZ, gradeToColor } from '../services/wkt'
@@ -32,6 +33,11 @@ export function toLocalPoint(
   )
 }
 
+// One loader for the app: meshopt (pure JS/inline wasm, no files to serve)
+// decodes the model.opt.glb files from the asset pipeline in AGENTS.md.
+// shortcut: no Draco/KTX2 decoders, add them (served locally) when a tile needs them.
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+
 export type ModelRequest = { block: Block; routes: Route[] }
 
 export type ModelLayer = {
@@ -55,7 +61,13 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
           obj.geometry.dispose()
           const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
-          materials.forEach((m) => m.dispose())
+          materials.forEach((m) => {
+            // Textures are not freed by material.dispose().
+            Object.values(m).forEach((v) => {
+              if (v instanceof THREE.Texture) v.dispose()
+            })
+            m.dispose()
+          })
         }
       })
       scene.remove(currentGroup)
@@ -112,7 +124,8 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
       camera.projectionMatrix = m.multiply(l)
       renderer.resetState()
       renderer.render(scene, camera)
-      map.triggerRepaint()
+      // No triggerRepaint here: the map repaints on camera moves and DEM tile
+      // loads, so the layer renders on demand instead of looping at 60 fps.
     },
   }
 
@@ -127,9 +140,7 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
     }
 
     const urlModel = await fetchBlockModelUrl(block.id)
-    // elefante/model.glb is unlit (KHR_materials_unlit) and uncompressed, so a
-    // plain loader matches 3dmodels/test_glb_viz.html.
-    const gltf = await new GLTFLoader().loadAsync(urlModel)
+    const gltf = await gltfLoader.loadAsync(urlModel)
 
     if (!scene || !renderer) return // layer removed while loading
 

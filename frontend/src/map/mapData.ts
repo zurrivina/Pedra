@@ -1,12 +1,12 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import type { Block } from '../services/api'
-import { cellToParent, cellToLatLng, cellToBoundary } from 'h3-js'
+import { cellToParent, cellToLatLng, cellsToMultiPolygon, gridDistance, gridPathCells } from 'h3-js'
 import type { FeatureCollection } from 'geojson'
 
 // --- H3 resolution math (Task 1) ---
 import { getHexagonEdgeLengthAvg } from 'h3-js'
 
-export const TARGET_CELL_PX = 8
+export const TARGET_CELL_PX = 48
 
 export function metersPerPixel(zoom: number, lat: number): number {
   return (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom)
@@ -40,7 +40,13 @@ export function resBand(res: number): ResBand {
   return 'schools'
 }
 
-export const FLY_Z = { block: 18, sector: 15.5, school: 13 } as const
+// Smallest zoom at which `band` is shown at this latitude (0.05 step + epsilon, so it never lands on the edge).
+export function minZoomForBand(band: ResBand, lat: number): number {
+  for (let z = 0; z <= 22; z += 0.05) {
+    if (resBand(resForZoom(z, lat)) === band) return z + 0.01
+  }
+  return 22
+}
 
 // --- H3 hexel aggregation (Task 2) ---
 
@@ -51,8 +57,6 @@ export type MapCell = { h3: string; lat: number; lng: number; entities: EntityRe
 export type Names = { sectors: Record<string, string>; schools: Record<string, string> }
 
 export function groupCells(blocks: Block[], res: number, names: Names): MapCell[] {
-  const buckets = new Map<string, Block[]>()
-
   // Precompute global sector and school centroids over ALL blocks with h3_index
   const sectorSums = new Map<string, { lat: number; lng: number; count: number }>()
   const schoolSums = new Map<string, { lat: number; lng: number; count: number }>()
@@ -87,82 +91,104 @@ export function groupCells(blocks: Block[], res: number, names: Names): MapCell[
     schoolPositions.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
   }
 
-  // Bucket blocks by cell at target resolution
+  // Per entity at this band: the set of cells holding its blocks
+  const band = resBand(res)
+  const entities = new Map<string, { ref: EntityRef; cells: Set<string> }>()
   for (const block of blocks) {
     if (!block.h3_index) continue
     const cell = res === 15 ? block.h3_index : cellToParent(block.h3_index, res)
-    const bucket = buckets.get(cell) ?? []
-    bucket.push(block)
-    buckets.set(cell, bucket)
-  }
-
-  const cells: MapCell[] = []
-  const band = resBand(res)
-
-  for (const [h3, blockList] of buckets) {
-    const [lat, lng] = cellToLatLng(h3)
-    const entities: EntityRef[] = []
-
+    const [lat, lng] = cellToLatLng(cell)
+    let key: string
+    let make: () => EntityRef
     if (band === 'blocks') {
-      for (const b of blockList) {
-        entities.push({
-          kind: 'block',
-          id: b.id,
-          name: b.name,
-          lat: b.centroid_lat ?? lat,
-          lng: b.centroid_lng ?? lng,
-        })
-      }
+      key = block.id
+      make = () => ({ kind: 'block', id: block.id, name: block.name, lat: block.centroid_lat ?? lat, lng: block.centroid_lng ?? lng })
     } else if (band === 'sectors') {
-      const sectorIds = new Set(blockList.map((b) => b.sector_id))
-      for (const id of sectorIds) {
-        const pos = sectorPositions.get(id) ?? { lat, lng }
-        entities.push({
-          kind: 'sector',
-          id,
-          name: names.sectors[id] ?? id,
-          lat: pos.lat,
-          lng: pos.lng,
-        })
-      }
+      key = block.sector_id
+      const pos = sectorPositions.get(key) ?? { lat, lng }
+      make = () => ({ kind: 'sector', id: block.sector_id, name: names.sectors[block.sector_id] ?? block.sector_id, ...pos })
     } else {
-      const schoolIds = new Set(blockList.map((b) => b.school_id))
-      for (const id of schoolIds) {
-        const pos = schoolPositions.get(id) ?? { lat, lng }
-        entities.push({
-          kind: 'school',
-          id,
-          name: names.schools[id] ?? id,
-          lat: pos.lat,
-          lng: pos.lng,
-        })
-      }
+      key = block.school_id
+      const pos = schoolPositions.get(key) ?? { lat, lng }
+      make = () => ({ kind: 'school', id: block.school_id, name: names.schools[block.school_id] ?? block.school_id, ...pos })
     }
-
-    cells.push({ h3, lat, lng, entities })
+    const entry = entities.get(key) ?? { ref: make(), cells: new Set<string>() }
+    entry.cells.add(cell)
+    entities.set(key, entry)
   }
 
-  return cells
+  // Bucket by cell after joining each entity's cells, so path cells are clickable too
+  const buckets = new Map<string, EntityRef[]>()
+  for (const { ref, cells } of entities.values()) {
+    for (const h3 of joinCells(cells)) {
+      const bucket = buckets.get(h3) ?? []
+      bucket.push(ref)
+      buckets.set(h3, bucket)
+    }
+  }
+
+  return [...buckets].map(([h3, refs]) => {
+    const [lat, lng] = cellToLatLng(h3)
+    return { h3, lat, lng, entities: refs }
+  })
 }
 
-export function cellsToGeoJSON(cells: MapCell[]): FeatureCollection {
-  const features = cells.map((cell) => {
-    const boundary = cellToBoundary(cell.h3) as [number, number][]
-    const coordinates = boundary.map(([lat, lng]) => [lng, lat])
-    coordinates.push(coordinates[0])
+// Connect an entity's cells into one blob: Prim-style, repeatedly add the shortest grid path
+// from the connected set to the closest remaining cell.
+// shortcut: h3 throws across pentagons / very long distances; that link is skipped and the
+// entity stays multi-part. Upgrade if real data hits it.
+export function joinCells(cells: Set<string>): Set<string> {
+  const remaining = new Set(cells)
+  const connected = new Set<string>()
+  const first = remaining.values().next().value
+  if (first === undefined) return connected
+  remaining.delete(first)
+  connected.add(first)
 
-    const kind = cell.entities[0]?.kind ?? 'block'
-    const label =
-      cell.entities.length === 1
-        ? cell.entities[0].name
-        : `${cell.entities.length} ${kind === 'block' ? 'blocks' : kind === 'sector' ? 'sectors' : 'schools'}`
-
-    return {
-      type: 'Feature' as const,
-      properties: { h3: cell.h3, label, kind },
-      geometry: { type: 'Polygon' as const, coordinates: [coordinates] },
+  while (remaining.size > 0) {
+    let best: { from: string; to: string; dist: number } | null = null
+    for (const to of remaining) {
+      for (const from of connected) {
+        try {
+          const dist = gridDistance(from, to)
+          if (!best || dist < best.dist) best = { from, to, dist }
+        } catch {
+          // unreachable pair, ignore
+        }
+      }
     }
-  })
+    if (!best) break
+    try {
+      for (const c of gridPathCells(best.from, best.to)) {
+        connected.add(c)
+        remaining.delete(c)
+      }
+    } catch {
+      remaining.delete(best.to)
+      connected.add(best.to) // keep the cell, just unlinked
+    }
+  }
+  for (const c of remaining) connected.add(c)
+  return connected
+}
+
+// One MultiPolygon feature per entity: adjacent cells merge into a single surface.
+export function cellsToGeoJSON(cells: MapCell[]): FeatureCollection {
+  const byEntity = new Map<string, { ref: EntityRef; h3s: string[] }>()
+  for (const cell of cells) {
+    for (const ref of cell.entities) {
+      const key = `${ref.kind}:${ref.id}`
+      const entry = byEntity.get(key) ?? { ref, h3s: [] }
+      entry.h3s.push(cell.h3)
+      byEntity.set(key, entry)
+    }
+  }
+
+  const features = [...byEntity].map(([id, { ref, h3s }]) => ({
+    type: 'Feature' as const,
+    properties: { id, kind: ref.kind, label: ref.name },
+    geometry: { type: 'MultiPolygon' as const, coordinates: cellsToMultiPolygon(h3s, true) },
+  }))
 
   return { type: 'FeatureCollection', features }
 }
@@ -180,17 +206,10 @@ export function menuFor(cell: MapCell, blocks: Block[]): MenuModel {
 export const TERRAIN_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    // osm: {
-    //   type: 'raster',
-    //   tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
-    //   tileSize: 256,
-    //   attribution: '&copy; OpenStreetMap',
-    //   maxzoom: 19,
-    // },
     'pnoa-ortofoto': {
         type: 'raster',
         tiles: [
-          'http://www.ign.es/wmts/pnoa-ma?Layer=OI.OrthoimageCoverage&Style=default&TileMatrixSet=EPSG:3857&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}'
+          'https://www.ign.es/wmts/pnoa-ma?Layer=OI.OrthoimageCoverage&Style=default&TileMatrixSet=EPSG:3857&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}'
         ],
         tileSize: 256,
         maxzoom: 20,
@@ -203,11 +222,6 @@ export const TERRAIN_STYLE: StyleSpecification = {
     },
   },
   layers: [
-    // {
-    //   id: 'osm',
-    //   type: 'raster',
-    //   source: 'osm',
-    // },
     {
       id: 'pnoa-layer',
       type: 'raster',

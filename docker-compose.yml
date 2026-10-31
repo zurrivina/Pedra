@@ -7,8 +7,8 @@ services:
       - ./databases:/app/databases
       - ./3dmodels:/app/3dmodels
     environment:
-      - DATABASE_URL=duckdb:///app/databases/main.duckdb
-      # Local dev only. Tokens invalidate when it changes; set a real one
-      # before exposing the API anywhere.
-      - SECRET_KEY=dev-secret-change-me
+      - DATABASE_URL=duckdb:////app/databases/main.duckdb
+      - MODELS_DIR=/app/3dmodels
+      # Required: set it in .env (see .env.example).
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
     restart: unless-stopped

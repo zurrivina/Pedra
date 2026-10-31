@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { login, fetchSchools, createSchool, fetchBlockModelUrl } from '../services/api'
+import { login, fetchSchools, createSchool, fetchBlockModelUrl, fetchMe } from '../services/api'
 
 const mockFetch = vi.fn()
 global.fetch = mockFetch
@@ -72,7 +72,7 @@ describe('API Service', () => {
 
       const result = await fetchSchools()
 
-      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/schools`)
+      expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/schools/`)
       expect(result).toEqual(mockSchools)
     })
   })
@@ -88,7 +88,7 @@ describe('API Service', () => {
       await createSchool({ name: 'New School' })
 
       expect(global.fetch).toHaveBeenCalledWith(
-        `${baseUrl}/schools`,
+        `${baseUrl}/schools/`,
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
@@ -123,5 +123,20 @@ describe('API Service', () => {
 
       await expect(fetchBlockModelUrl('blk-1')).rejects.toThrow('Block has no 3D model')
     })
+  })
+
+  it('fetchMe calls /auth/me with the bearer token; 403 keeps the token', async () => {
+    localStorage.setItem('pedra_access_token', 'tok')
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ username: 'u', email: 'e', is_admin: true }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect((await fetchMe()).is_admin).toBe(true)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toMatch(/\/auth\/me$/)
+    expect(init.headers.Authorization).toBe('Bearer tok')
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Admin privileges required' }), { status: 403 }))
+    await expect(createSchool({ name: 'x' } as never)).rejects.toThrow('Admin privileges required')
+    expect(localStorage.getItem('pedra_access_token')).toBe('tok')
+    vi.unstubAllGlobals()
   })
 })

@@ -29,6 +29,8 @@ describe('LoginPanel Component', () => {
       signOut: mockSignOutFn,
       error: null,
       isAuthenticated: false,
+      isAdmin: false,
+      username: null,
       token: null,
     })
   })

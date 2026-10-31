@@ -84,5 +84,6 @@ class User(Base):
     email = Column(String, unique=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
+    is_admin = Column(Boolean, default=False, nullable=False)
     # Python-side default: DuckDB's now() requires the pytz module.
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

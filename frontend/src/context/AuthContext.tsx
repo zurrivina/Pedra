@@ -1,10 +1,12 @@
 import { createContext, ReactNode, useEffect, useState } from 'react'
-import { login as apiLogin } from '../services/api'
+import { fetchMe, login as apiLogin } from '../services/api'
 
 type AuthContextType = {
   token: string | null
   error: string | null
   isAuthenticated: boolean
+  isAdmin: boolean
+  username: string | null
   signIn: (username: string, password: string) => Promise<void>
   signOut: () => void
 }
@@ -19,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem(STORAGE_KEY)
   })
   const [error, setError] = useState<string | null>(null)
+  const [me, setMe] = useState<{ username: string; is_admin: boolean } | null>(null)
 
   useEffect(() => {
     if (token) {
@@ -26,6 +29,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       localStorage.removeItem(STORAGE_KEY)
     }
+  }, [token])
+
+  // Load the current user (role) on login and on page load; failure means non-admin.
+  useEffect(() => {
+    if (!token) {
+      setMe(null)
+      return
+    }
+    let cancelled = false
+    fetchMe().then(
+      (u) => { if (!cancelled) setMe(u) },
+      () => { if (!cancelled) setMe(null) },
+    )
+    return () => { cancelled = true }
   }, [token])
 
   // Listen for 401 demotion events from API calls
@@ -61,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token,
     error,
     isAuthenticated: Boolean(token),
+    isAdmin: me?.is_admin ?? false,
+    username: me?.username ?? null,
     signIn,
     signOut,
   }

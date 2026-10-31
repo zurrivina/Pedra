@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import crud, models, schemas
 from ..database import get_db
-from .auth import get_current_user
+from .auth import get_current_admin
 
 router = APIRouter()
 
@@ -34,7 +34,7 @@ def read_block(block_id: UUID, db: Session = Depends(get_db)):
 def create_block(
     block: schemas.BlockCreate,
     db: Session = Depends(get_db),
-    current_user: schemas.User = Depends(get_current_user),
+    current_user: schemas.User = Depends(get_current_admin),
 ):
     sector = crud.get_sector_by_id(db, sector_id=block.sector_id)
     if sector is None:
