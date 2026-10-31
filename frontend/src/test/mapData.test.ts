@@ -8,11 +8,13 @@ import {
   groupCells,
   cellsToGeoJSON,
   menuFor,
+  minZoomForBand,
+  joinCells,
   type Names,
 } from '../map/mapData'
 import type { Block } from '../services/api'
-import { latLngToCell, cellToChildren, cellToLatLng } from 'h3-js'
-import type { Polygon } from 'geojson'
+import { latLngToCell, cellToChildren, cellToLatLng, gridDisk } from 'h3-js'
+import type { MultiPolygon } from 'geojson'
 
 const LAT = 43.32
 
@@ -162,7 +164,7 @@ describe('groupCells', () => {
       block('bB', cellB, { sector_id: 'sector-1' }),
     ]
     const cells = groupCells(blocksFar, 12, NAMES)
-    expect(cells).toHaveLength(2)
+    expect(cells.length).toBeGreaterThan(2) // joined by a path
     const expectedLat = (blocksFar[0].centroid_lat! + blocksFar[1].centroid_lat!) / 2
     const expectedLng = (blocksFar[0].centroid_lng! + blocksFar[1].centroid_lng!) / 2
     for (const cell of cells) {
@@ -180,7 +182,7 @@ describe('groupCells', () => {
       block('bB', cellB, { school_id: 'school-1' }),
     ]
     const cells = groupCells(blocksFar, 10, NAMES)
-    expect(cells).toHaveLength(2)
+    expect(cells.length).toBeGreaterThan(2) // joined by a path
     const expectedLat = (blocksFar[0].centroid_lat! + blocksFar[1].centroid_lat!) / 2
     const expectedLng = (blocksFar[0].centroid_lng! + blocksFar[1].centroid_lng!) / 2
     for (const cell of cells) {
@@ -193,30 +195,63 @@ describe('groupCells', () => {
 })
 
 describe('cellsToGeoJSON', () => {
-  it('emits one closed Polygon per cell with h3/label/kind properties', () => {
+  const rings = (f: { geometry: unknown }) => (f.geometry as MultiPolygon).coordinates
+
+  it('emits one MultiPolygon per entity with id/label/kind properties', () => {
     const fc = cellsToGeoJSON(groupCells(blocks, 13, NAMES))
-    expect(fc.type).toBe('FeatureCollection')
+    expect(fc.features).toHaveLength(2)
+    expect(fc.features.map((f) => f.properties)).toEqual([
+      { id: 'block:b1', kind: 'block', label: 'Block b1' },
+      { id: 'block:b2', kind: 'block', label: 'Block b2' },
+    ])
+    expect(fc.features[0].geometry?.type).toBe('MultiPolygon')
+  })
+  it('merges contiguous cells of one entity into a single polygon', () => {
+    const ring = gridDisk(parent13, 1)
+    const bs = ring.map((c, i) => block(`m${i}`, cellToChildren(c, 15)[0]))
+    const fc = cellsToGeoJSON(groupCells(bs, 13, NAMES).map((c) => ({ ...c, entities: [{ kind: 'sector', id: 'x', name: 'X', lat: 0, lng: 0 }] })))
     expect(fc.features).toHaveLength(1)
-    const feature = fc.features[0]
-    expect(feature.properties).toMatchObject({ h3: parent13, label: '2 blocks', kind: 'block' })
-    expect(feature.geometry?.type).toBe('Polygon')
-    const ring = (feature.geometry as Polygon).coordinates[0]
-    expect(ring.length).toBeGreaterThan(6)
-    expect(ring[0]).toEqual(ring[ring.length - 1])
+    expect(rings(fc.features[0])).toHaveLength(1)
   })
-  it('labels a single-entity cell with the entity name', () => {
-    const fc = cellsToGeoJSON(groupCells(blocks, 15, NAMES))
-    expect(fc.features.map((f) => f.properties?.label).sort()).toEqual(['Block b1', 'Block b2'])
+  it('joins far-apart cells of one entity into a single polygon', () => {
+    const far = [
+      block('bA', latLngToCell(43.32, -8.91, 15)),
+      block('bB', latLngToCell(43.32, -8.90, 15)),
+    ]
+    const fc = cellsToGeoJSON(groupCells(far, 12, NAMES))
+    expect(fc.features).toHaveLength(1)
+    expect(rings(fc.features[0])).toHaveLength(1)
   })
-  it('labels a grouped cell with an entity count and word', () => {
-    const fc = cellsToGeoJSON(groupCells([...blocks, ...otherSector], 12, NAMES))
-    expect(fc.features[0].properties).toMatchObject({ label: '2 sectors', kind: 'sector' })
+  it('yields exactly one school feature for 3 blocks across 2 sectors', () => {
+    const mens = [
+      block('a', latLngToCell(43.3200, -8.910, 15), { sector_id: 'sector-1' }),
+      block('b', latLngToCell(43.3215, -8.905, 15), { sector_id: 'sector-1' }),
+      block('c', latLngToCell(43.3300, -8.890, 15), { sector_id: 'sector-2' }),
+    ]
+    for (const res of [10, 9, 8]) {
+      const fc = cellsToGeoJSON(groupCells(mens, res, NAMES))
+      expect(fc.features).toHaveLength(1)
+      expect(fc.features[0].properties).toMatchObject({ kind: 'school', label: 'School One' })
+      expect(rings(fc.features[0])).toHaveLength(1)
+    }
   })
-  it('emits lng/lat positions', () => {
-    const fc = cellsToGeoJSON(groupCells(blocks, 13, NAMES))
-    const ring = (fc.features[0].geometry as Polygon).coordinates[0]
-    const [lat, lng] = cellToLatLng(parent13)
-    expect(ring.some(([x, y]) => Math.abs(x - lng) < 0.5 && Math.abs(y - lat) < 0.5)).toBe(true)
+})
+
+describe('joinCells', () => {
+  it('connects two distant cells with a path', () => {
+    const a = latLngToCell(43.32, -8.91, 12)
+    const b = latLngToCell(43.32, -8.90, 12)
+    const joined = joinCells(new Set([a, b]))
+    expect(joined.size).toBeGreaterThan(2)
+    expect(joined.has(a) && joined.has(b)).toBe(true)
+  })
+})
+
+describe('minZoomForBand', () => {
+  it.each(['schools', 'sectors', 'blocks'] as const)('is the first zoom showing %s', (band) => {
+    const z = minZoomForBand(band, LAT)
+    expect(resBand(resForZoom(z, LAT))).toBe(band)
+    if (band !== 'schools') expect(resBand(resForZoom(z - 0.1, LAT))).not.toBe(band)
   })
 })
 

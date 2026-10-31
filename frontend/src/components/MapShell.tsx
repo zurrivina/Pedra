@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
-import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, FLY_Z, type MapCell, type EntityRef, type Names } from '../map/mapData'
+import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
@@ -259,14 +259,26 @@ export default function MapShell() {
     setMenu(null)
   }, [])
 
-  const onZoomTo = useCallback((entity: EntityRef) => {
-    if (!mapRef.current) return
-    mapRef.current.flyTo({
-      center: [entity.lng, entity.lat],
-      zoom: FLY_Z[entity.kind],
-    })
-    setMenu(null)
+  // Fit the given points, but never below the zoom where the next band's hexels show.
+  const flyToPoints = useCallback((points: [number, number][], nextBand: ResBand) => {
+    const map = mapRef.current
+    if (!map || points.length === 0) return
+    const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]))
+    const camera = map.cameraForBounds(bounds, { padding: 60 })
+    const center = bounds.getCenter()
+    const minZ = minZoomForBand(nextBand, center.lat)
+    const spread = bounds.getEast() !== bounds.getWest() || bounds.getNorth() !== bounds.getSouth()
+    map.flyTo({ center, zoom: Math.max(spread && camera?.zoom != null ? camera.zoom : 0, minZ) })
   }, [])
+
+  const onZoomTo = useCallback((entity: EntityRef) => {
+    const owned = dataRef.current.blocks.filter((b) =>
+      b.centroid_lat != null && b.centroid_lng != null &&
+      (entity.kind === 'block' ? b.id === entity.id : entity.kind === 'sector' ? b.sector_id === entity.id : b.school_id === entity.id))
+    const points = owned.map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
+    flyToPoints(points.length ? points : [[entity.lng, entity.lat]], entity.kind === 'school' ? 'sectors' : 'blocks')
+    setMenu(null)
+  }, [flyToPoints])
 
   const onLoadModel = useCallback(async (block: Block) => {
     setModelError(null)
@@ -362,30 +374,19 @@ export default function MapShell() {
   const isEmpty = schools.length === 0 && sectors.length === 0 && blocks.length === 0 && !loadError
 
   const handlePickSector = useCallback((sector: Sector) => {
-    const sectorBlocks = blocks.filter((b) => b.sector_id === sector.id)
-    const validBlocks = sectorBlocks.filter((b) => b.centroid_lat != null && b.centroid_lng != null)
-    if (validBlocks.length > 0 && mapRef.current) {
-      const latSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lat ?? 0), 0)
-      const lngSum = validBlocks.reduce((sum, b) => sum + (b.centroid_lng ?? 0), 0)
-      const lat = latSum / validBlocks.length
-      const lng = lngSum / validBlocks.length
-      mapRef.current.flyTo({
-        center: [lng, lat],
-        zoom: FLY_Z.sector,
-      })
-    }
+    const points = blocks
+      .filter((b) => b.sector_id === sector.id && b.centroid_lat != null && b.centroid_lng != null)
+      .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
+    flyToPoints(points, 'blocks')
     setSelected({ kind: 'sector', sector })
-  }, [blocks])
+  }, [blocks, flyToPoints])
 
   const handlePickBlock = useCallback((block: Block) => {
-    if (mapRef.current && block.centroid_lng != null && block.centroid_lat != null) {
-      mapRef.current.flyTo({
-        center: [block.centroid_lng, block.centroid_lat],
-        zoom: FLY_Z.block,
-      })
+    if (block.centroid_lng != null && block.centroid_lat != null) {
+      flyToPoints([[block.centroid_lng, block.centroid_lat]], 'blocks')
     }
     setSelected({ kind: 'block', block })
-  }, [])
+  }, [flyToPoints])
 
   return (
     <div className="map-shell">
