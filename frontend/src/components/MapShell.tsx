@@ -3,6 +3,7 @@ import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
 import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
+import type { Selected } from '../map/browse'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
@@ -15,6 +16,7 @@ import CreateSectorPanel from './CreateSectorPanel'
 import CreateBlockPanel from './CreateBlockPanel'
 import SyncPanel from './SyncPanel'
 import HexelMenu from './HexelMenu'
+import BrowsePanel from './BrowsePanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
@@ -34,12 +36,7 @@ export default function MapShell() {
   const [syncLoading, setSyncLoading] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
 
-  type SelectedEntity =
-    | { kind: 'school'; school: School }
-    | { kind: 'sector'; sector: Sector }
-    | { kind: 'block'; block: Block }
-    | null
-  const [selected, setSelected] = useState<SelectedEntity>(null)
+  const [selected, setSelected] = useState<Selected>(null)
 
   const [menu, setMenu] = useState<{ x: number; y: number; cell: MapCell } | null>(null)
   const [loadedBlock, setLoadedBlock] = useState<Block | null>(null)
@@ -379,11 +376,18 @@ export default function MapShell() {
 
   const isEmpty = schools.length === 0 && sectors.length === 0 && blocks.length === 0 && !loadError
 
-  const handlePickSector = useCallback((sector: Sector) => {
-    const points = blocks
-      .filter((b) => b.sector_id === sector.id && b.centroid_lat != null && b.centroid_lng != null)
+  const centroidsOf = (list: Block[]) =>
+    list
+      .filter((b) => b.centroid_lat != null && b.centroid_lng != null)
       .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
-    flyToPoints(points, 'blocks')
+
+  const handlePickSchool = useCallback((school: School) => {
+    flyToPoints(centroidsOf(blocks.filter((b) => b.school_id === school.id)), 'sectors')
+    setSelected({ kind: 'school', school })
+  }, [blocks, flyToPoints])
+
+  const handlePickSector = useCallback((sector: Sector) => {
+    flyToPoints(centroidsOf(blocks.filter((b) => b.sector_id === sector.id)), 'blocks')
     setSelected({ kind: 'sector', sector })
   }, [blocks, flyToPoints])
 
@@ -393,6 +397,11 @@ export default function MapShell() {
     }
     setSelected({ kind: 'block', block })
   }, [flyToPoints])
+
+  const handleBrowseBlock = useCallback((block: Block) => {
+    handlePickBlock(block)
+    if (block.model_path) onLoadModel(block)
+  }, [handlePickBlock, onLoadModel])
 
   return (
     <div className="map-shell">
@@ -462,6 +471,17 @@ export default function MapShell() {
           <SyncPanel onClose={() => setActivePanel(null)} />
         </div>
       )}
+
+      <BrowsePanel
+        schools={schools}
+        sectors={sectors}
+        blocks={blocks}
+        selected={selected}
+        onPickSchool={handlePickSchool}
+        onPickSector={handlePickSector}
+        onPickBlock={handleBrowseBlock}
+        onClear={() => setSelected(null)}
+      />
 
       {selected && (
         <div className="detail-panel-overlay">

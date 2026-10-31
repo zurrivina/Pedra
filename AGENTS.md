@@ -31,7 +31,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 ## Architecture
 
 - **`backend/app/`** – entrypoint `main.py:app`, routers in `api/{auth,schools,sectors,blocks,sync}.py`, models in `models.py`, schemas in `schemas.py`, CRUD in `crud.py`, sync logic in `sync_service.py`, `problems_reader.py` for parsing problems.json, `geo.py` for block centroid derivation
-- **`frontend/src/`** – `App.tsx` renders `components/MapShell.tsx` inside an `ErrorBoundary` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
+- **`frontend/src/`** – `App.tsx` renders `components/MapShell.tsx` inside an `ErrorBoundary` (full-screen map shell: H3 hexel navigation + 3D terrain map, login/admin bar, detail + create/sync overlay panels, collapsible `components/BrowsePanel.tsx` list of schools → sectors → blocks whose level is derived from `selected`); `services/api.ts` (raw `fetch()` calls), `context/AuthContext.tsx`, `hooks/useAuth.ts`, `map/modelLayer.ts` (custom MapLibre layer for 3D model + route rendering)
 - **`3dmodels/`** – user content: `{school}/{sector}/{block}/{model.glb, problems.json, metadata.json}`
 - **`databases/`** – `main.duckdb` (auto-created, gitignored)
 

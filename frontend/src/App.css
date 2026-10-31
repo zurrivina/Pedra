@@ -541,6 +541,25 @@
     flex-wrap: wrap;
   }
 
+  /* bottom sheet above the model chip; hidden while a detail sheet is open */
+  .browse-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    width: auto;
+    padding: 0 8px;
+    max-height: 40vh;
+  }
+
+  .browse-panel--detail-open {
+    display: none;
+  }
+
+  .browse-body {
+    border-radius: 12px 12px 0 0;
+  }
+
   button,
   input {
     min-height: 44px;
@@ -565,4 +584,59 @@
     width: 44px !important;
     height: 44px !important;
   }
+}
+
+/* Browse panel: left side list of schools > sectors > blocks */
+.browse-panel {
+  position: fixed;
+  top: 64px;
+  left: 16px;
+  bottom: 72px;
+  z-index: 1000;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.browse-toggle,
+.browse-body {
+  pointer-events: auto;
+}
+
+.browse-body {
+  background: white;
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.browse-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.browse-header h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.browse-back {
+  background: transparent;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.browse-body [aria-current="true"] {
+  font-weight: 700;
 }
