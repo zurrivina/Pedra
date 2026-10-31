@@ -50,7 +50,9 @@ def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
     if block_dir is None or not block_dir.is_relative_to(MODELS_DIR):
         raise HTTPException(status_code=404, detail="Block has no 3D model")
 
-    glb = min(block_dir.glob("*.glb"), default=None)
+    # model.opt.glb is the compressed copy (see AGENTS.md asset pipeline).
+    opt = block_dir / "model.opt.glb"
+    glb = opt if opt.is_file() else min(block_dir.glob("*.glb"), default=None)
     if glb is None:
         # Blocks exported as 3D Tiles keep the model at the root tile.
         root_tile = block_dir / "tiles" / "0" / "0" / "0" / "0.glb"

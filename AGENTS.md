@@ -78,9 +78,16 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
   relative to the block centroid when the model loads — placement itself happens per
   frame in `render()`
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
-- **Loaders**: plain `GLTFLoader` only — `mens/faro/elefante/model.glb` is uncompressed.
-  `mens/principal/{placas,biplano}` tiles use Draco/KTX2/meshopt and need their decoders
-  registered before they load
+- **Loaders**: one shared `GLTFLoader` with `MeshoptDecoder` registered (handles
+  `model.opt.glb`, WebP textures are native). Draco/KTX2 are NOT registered:
+  `mens/principal/{placas,biplano}` tiles use them and need their decoders (served
+  locally) before they load. `GET /blocks/{id}/model` serves `model.opt.glb` when present,
+  else the first `*.glb`. The layer renders on demand (no `triggerRepaint` loop)
+- **Asset pipeline**: never edit `model.glb`; write a compressed copy next to it
+  (output is gitignored, no package.json dependency):
+  `npx -y @gltf-transform/cli@4.1.1 optimize model.glb model.opt.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify-ratio 0.5 --simplify-error 0.001`
+  (elefante: 15.6 MB -> 2.6 MB, 500k -> 250k triangles, 4096px -> 2048px texture).
+  Follow-up: LOD / tile streaming is not implemented
 - **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and

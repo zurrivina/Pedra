@@ -119,6 +119,26 @@ def test_block_model_endpoint_returns_glb_url(client, db_session, tmp_path, monk
     assert resp.json()["url"] == "/static/3dmodels/school/sector/block/model.glb"
 
 
+def test_block_model_endpoint_prefers_optimized_glb(client, db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
+    block_dir = tmp_path / "school" / "sector" / "block"
+    block_dir.mkdir(parents=True)
+    (block_dir / "problems.json").write_text(json.dumps([
+        {"name": "R1", "grade": "6a", "height": 4.0, "positions": [[40.0, -3.0, 100.0]]}
+    ]))
+    (block_dir / "model.glb").write_bytes(b"glTF")
+    (block_dir / "model.opt.glb").write_bytes(b"glTF")
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+    db_session.commit()
+
+    block = db_session.query(models.Block).first()
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
+    assert resp.json()["url"] == "/static/3dmodels/school/sector/block/model.opt.glb"
+    (block_dir / "model.opt.glb").unlink()  # fallback to model.glb
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
+    assert resp.json()["url"] == "/static/3dmodels/school/sector/block/model.glb"
+
+
 def test_block_model_endpoint_falls_back_to_root_tile(client, db_session, tmp_path, monkeypatch):
     """Blocks exported as 3D Tiles keep the model at tiles/0/0/0/0.glb."""
     monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
