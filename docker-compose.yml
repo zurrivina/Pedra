@@ -9,6 +9,8 @@ services:
     environment:
       - DATABASE_URL=duckdb:////app/databases/main.duckdb
       - MODELS_DIR=/app/3dmodels
+      # Browser origins allowed by CORS; set it in .env for a deployed frontend.
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173}
       # Required: set it in .env (see .env.example).
       - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
     restart: unless-stopped
