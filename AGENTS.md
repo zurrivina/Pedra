@@ -46,7 +46,7 @@ test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
 - **Auth**: JWT stored in localStorage as `pedra_access_token`. OAuth2PasswordBearer with form‑encoded login. `SECRET_KEY` is read from env and the app **fails fast** if unset — set `SECRET_KEY=dev` for local development. Registration is open, but only admins (`users.is_admin`) can write: `get_current_admin` (403 "Admin privileges required") guards `POST` schools/sectors/blocks and `/sync/import`; inactive users get 401. `GET /auth/me` returns the current user. Passwords: 8+ chars, max 72 UTF-8 bytes (bcrypt). Promote a user (who must register first) with `cd backend && poetry run python -m app.cli make-admin <username>`, or in Docker `docker compose exec backend python -m app.cli make-admin <username>`. `lifespan` runs an idempotent `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin` for existing DBs — users are not rebuildable, never delete the DB to change a column.
 - **Tests**: Backend overrides `DATABASE_URL=duckdb:///:memory:` at module top. Frontend uses vitest + jsdom, setup in `src/test/setup.ts`.
 - **TypeScript strict**: `noUnusedLocals`, `noUnusedParameters` are errors – remove unused imports/vars.
-- **CORS**: origins come from `CORS_ORIGINS` (comma-separated; default `localhost:5173/5174`) – set it when the dev server port or deploy origin changes.
+- **CORS**: origins come from `CORS_ORIGINS` (comma-separated; default `localhost:5173/5174`) – set it when the dev server port or deploy origin changes; compose passes it through from `.env` (default `http://localhost:5173`).
 
 ## Status
 
