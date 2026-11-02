@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseLineStringZ, gradeToColor } from '../services/wkt'
+import { parseLineStringZ, gradeToColor } from '../map/modelLayer'
 
 describe('parseLineStringZ', () => {
   it('parses a valid LINESTRINGZ with several points', () => {
@@ -21,24 +21,14 @@ describe('parseLineStringZ', () => {
 })
 
 describe('gradeToColor', () => {
-  it('returns white for null grade', () => {
-    expect(gradeToColor(null)).toBe(0xffffff)
-  })
-
-  it('returns green for grades <= 5', () => {
-    expect(gradeToColor('5')).toBe(0x22c55e)
-    expect(gradeToColor('4a')).toBe(0x22c55e)
-  })
-
-  it('returns yellow for grades <= 6', () => {
-    expect(gradeToColor('6a')).toBe(0xeab308)
-  })
-
-  it('returns orange for grades <= 7', () => {
-    expect(gradeToColor('7c')).toBe(0xf97316)
-  })
-
-  it('returns red for grades > 7', () => {
-    expect(gradeToColor('8a')).toBe(0xef4444)
+  it.each([
+    [null, 0xffffff],
+    ['4a', 0x22c55e],
+    ['5', 0x22c55e],
+    ['6a', 0xeab308],
+    ['7c', 0xf97316],
+    ['8a', 0xef4444],
+  ])('maps %s to %i', (grade, color) => {
+    expect(gradeToColor(grade)).toBe(color)
   })
 })

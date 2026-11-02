@@ -13,115 +13,62 @@ export default function LoginPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const isLogin = mode === 'login'
 
-  const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setLoading(true)
-    setError(null)
-    setMessage(null)
-
-    try {
-      await signIn(username, password)
-      onClose()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
-    } finally {
-      setLoading(false)
-    }
+  const reset = () => {
+    setUsername('')
+    setEmail('')
+    setPassword('')
   }
 
-  const handleRegisterSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setLoading(true)
     setError(null)
     setMessage(null)
 
     try {
-      await register(username, email, password)
-      setMessage('Registration successful, please login.')
-      setMode('login')
-      setUsername('')
-      setEmail('')
-      setPassword('')
+      if (isLogin) {
+        await signIn(username, password)
+        onClose()
+      } else {
+        await register(username, email, password)
+        setMessage('Registration successful, please login.')
+        setMode('login')
+        reset()
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed')
+      setError(err instanceof Error ? err.message : isLogin ? 'Login failed' : 'Registration failed')
     } finally {
       setLoading(false)
     }
   }
 
   const toggleMode = () => {
-    setMode(mode === 'login' ? 'register' : 'login')
+    setMode(isLogin ? 'register' : 'login')
     setError(null)
     setMessage(null)
-    setUsername('')
-    setEmail('')
-    setPassword('')
-  }
-
-  if (mode === 'login') {
-    return (
-      <div className="login-panel">
-        <h2>Login</h2>
-        <form onSubmit={handleLoginSubmit}>
-          <div>
-            <label>
-              Username
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={loading}
-              />
-            </label>
-          </div>
-          <div>
-            <label>
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
-              />
-            </label>
-          </div>
-          <button type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign in'}
-          </button>
-        </form>
-        {message && <div className="success">{message}</div>}
-        {error && <div className="error">{error}</div>}
-        <button type="button" className="mode-toggle" onClick={toggleMode}>
-          Register
-        </button>
-      </div>
-    )
+    reset()
   }
 
   return (
     <div className="login-panel">
-      <h2>Register</h2>
-      <form onSubmit={handleRegisterSubmit}>
+      <h2>{isLogin ? 'Login' : 'Register'}</h2>
+      <form onSubmit={handleSubmit}>
         <div>
           <label>
             Username
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={loading}
-            />
+            <input value={username} onChange={(e) => setUsername(e.target.value)} disabled={loading} />
           </label>
         </div>
-        <div>
-          <label>
-            Email
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={loading}
-            />
-          </label>
-        </div>
+        {!isLogin && (
+          <div>
+            <label>
+              Email
+              <input value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
+            </label>
+          </div>
+        )}
         <div>
           <label>
             Password
@@ -134,13 +81,13 @@ export default function LoginPanel({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         <button type="submit" disabled={loading}>
-          {loading ? 'Registering...' : 'Register'}
+          {loading ? (isLogin ? 'Signing in...' : 'Registering...') : isLogin ? 'Sign in' : 'Register'}
         </button>
       </form>
       {message && <div className="success">{message}</div>}
       {error && <div className="error">{error}</div>}
       <button type="button" className="mode-toggle" onClick={toggleMode}>
-        Back to login
+        {isLogin ? 'Register' : 'Back to login'}
       </button>
     </div>
   )

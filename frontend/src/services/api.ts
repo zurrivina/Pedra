@@ -30,17 +30,25 @@ async function throwApiError(response: Response): Promise<never> {
   throw new Error(body?.detail ?? response.statusText)
 }
 
-export async function fetchMe(): Promise<{ username: string; email: string; is_admin: boolean }> {
-  const response = await fetch(`${baseUrl}/auth/me`, { headers: getAuthHeaders() })
+// One request path: optional auth header, shared error handling, JSON parse.
+async function req<T>(path: string, init?: RequestInit, auth = false): Promise<T> {
+  if (auth) init = { ...init, headers: { ...init?.headers, ...getAuthHeaders() } }
+  const url = `${baseUrl}${path}`
+  const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) await throwApiError(response)
   return response.json()
 }
 
-export async function fetchSchools(): Promise<School[]> {
-  const response = await fetch(`${baseUrl}/schools/`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
+const post = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const fetchMe = () =>
+  req<{ username: string; email: string; is_admin: boolean }>('/auth/me', undefined, true)
+
+export const fetchSchools = () => req<School[]>('/schools/')
 
 export type Sector = {
   id: string
@@ -77,103 +85,40 @@ export type Route = {
   geometry?: string | null
 }
 
-export async function fetchSectors(schoolId?: string): Promise<Sector[]> {
-  const params = new URLSearchParams()
-  if (schoolId) params.append('school_id', schoolId)
-  const response = await fetch(`${baseUrl}/sectors/?${params}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
+export function fetchSectors(schoolId?: string): Promise<Sector[]> {
+  return req(`/sectors/?${new URLSearchParams(schoolId ? { school_id: schoolId } : {})}`)
 }
 
-export async function fetchBlocks(sectorId?: string, schoolId?: string): Promise<Block[]> {
+export function fetchBlocks(sectorId?: string, schoolId?: string): Promise<Block[]> {
   const params = new URLSearchParams()
   if (sectorId) params.append('sector_id', sectorId)
   if (schoolId) params.append('school_id', schoolId)
-  const response = await fetch(`${baseUrl}/blocks/?${params}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
+  return req(`/blocks/?${params}`)
 }
 
-export async function fetchBlockById(id: string): Promise<Block> {
-  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(id)}`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function fetchBlockRoutes(blockId: string): Promise<Route[]> {
-  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/routes`)
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
+export const fetchBlockRoutes = (blockId: string) =>
+  req<Route[]>(`/blocks/${encodeURIComponent(blockId)}/routes`)
 
 // The backend resolves the .glb filename (the browser cannot list a directory)
 // and returns a root-relative static path; the loader needs an absolute URL.
 export async function fetchBlockModelUrl(blockId: string): Promise<string> {
-  const response = await fetch(`${baseUrl}/blocks/${encodeURIComponent(blockId)}/model`)
-  if (!response.ok) await throwApiError(response)
-  const { url } = await response.json() as { url: string }
+  const { url } = await req<{ url: string }>(`/blocks/${encodeURIComponent(blockId)}/model`)
   return new URL(url, new URL(baseUrl).origin).href
 }
 
-export async function login(username: string, password: string): Promise<{ access_token: string; token_type: string }> {
-  const body = new URLSearchParams()
-  body.append('username', username)
-  body.append('password', password)
-
-  const response = await fetch(`${baseUrl}/auth/token`, {
+export const login = (username: string, password: string) =>
+  req<{ access_token: string; token_type: string }>('/auth/token', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: body.toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username, password }).toString(),
   })
 
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
+export const createSchool = (payload: Partial<School>) => req<School>('/schools/', post(payload), true)
+export const createSector = (payload: Partial<Sector>) => req<Sector>('/sectors/', post(payload), true)
+export const createBlock = (payload: Partial<Block>) => req<Block>('/blocks/', post(payload), true)
 
-export async function createSchool(payload: Partial<School>): Promise<School> {
-  const response = await fetch(`${baseUrl}/schools/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
+export const register = (username: string, email: string, password: string) =>
+  req<Record<string, unknown>>('/auth/register', post({ username, email, password }))
 
-export async function createSector(payload: Partial<Sector>): Promise<Sector> {
-  const response = await fetch(`${baseUrl}/sectors/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function createBlock(payload: Partial<Block>): Promise<Block> {
-  const response = await fetch(`${baseUrl}/blocks/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function register(username: string, email: string, password: string): Promise<Record<string, unknown>> {
-  const response = await fetch(`${baseUrl}/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, email, password }),
-  })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
-
-export async function importFromFilesystem(): Promise<{ imported: Record<string, number> }> {
-  const response = await fetch(`${baseUrl}/sync/import`, { method: 'POST', headers: getAuthHeaders() })
-  if (!response.ok) await throwApiError(response)
-  return response.json()
-}
+export const importFromFilesystem = () =>
+  req<{ imported: Record<string, number> }>('/sync/import', { method: 'POST' }, true)
