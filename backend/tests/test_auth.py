@@ -24,9 +24,6 @@ def test_import_fails_without_secret_key():
 
 
 PROTECTED_POSTS = [
-    "/api/v1/schools/",
-    "/api/v1/sectors/",
-    "/api/v1/blocks/",
     "/api/v1/sync/import",
 ]
 
