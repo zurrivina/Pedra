@@ -40,3 +40,10 @@ opencode.json
 
 # Superpowers plan files (local only)
 docs/superpowers/
+
+# graphify: share graph.json + GRAPH_REPORT.md only; the rest is local or regenerable
+graphify-out/.graphify_*
+graphify-out/cost.json
+graphify-out/manifest.json
+graphify-out/graph.html
+graphify-out/cache/
