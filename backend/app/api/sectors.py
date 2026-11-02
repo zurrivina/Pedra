@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import crud, schemas
+from .. import crud, models, schemas
 from ..database import get_db
 from .auth import get_current_admin
 
@@ -14,16 +14,15 @@ router = APIRouter()
 
 @router.get("/sectors/", response_model=list[schemas.Sector])
 def read_sectors(skip: int = 0, limit: int = 100, school_id: Optional[UUID] = None, db: Session = Depends(get_db)):
+    query = db.query(models.Sector)
     if school_id:
-        sectors = crud.get_sectors_by_school_id(db, school_id=school_id)
-    else:
-        sectors = crud.get_sectors(db, skip=skip, limit=limit)
-    return sectors
+        return query.filter(models.Sector.school_id == school_id).all()
+    return query.offset(skip).limit(limit).all()
 
 
 @router.get("/sectors/{sector_id}", response_model=schemas.Sector)
 def read_sector(sector_id: UUID, db: Session = Depends(get_db)):
-    db_sector = crud.get_sector_by_id(db, sector_id=sector_id)
+    db_sector = db.get(models.Sector, sector_id)
     if db_sector is None:
         raise HTTPException(status_code=404, detail="Sector not found")
     return db_sector
@@ -35,7 +34,7 @@ def create_sector(
     db: Session = Depends(get_db),
     current_user: schemas.User = Depends(get_current_admin),
 ):
-    school = crud.get_school_by_id(db, school_id=sector.school_id)
+    school = db.get(models.School, sector.school_id)
     if school is None:
         raise HTTPException(status_code=404, detail="School not found")
     data = sector.model_dump()

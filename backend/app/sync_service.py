@@ -1,13 +1,16 @@
 import logging
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Tuple
 
 import h3
 
 from app import crud, models
 from app.geo import block_geo
+from app.problems_reader import load_problems
 
 logger = logging.getLogger(__name__)
+
+ROUTE_FIELDS = ("grade", "grade_ss", "length", "height", "geometry")
 
 
 class FileSyncService:
@@ -19,10 +22,7 @@ class FileSyncService:
     all-or-nothing.
     """
 
-    def __init__(self, base_path: str = None):
-        if base_path is None:
-            project_root = Path(__file__).resolve().parents[2]
-            base_path = project_root / "3dmodels"
+    def __init__(self, base_path: str):
         self.base_path = Path(base_path)
 
     def scan_and_sync(self, db) -> Dict[str, int]:
@@ -36,8 +36,6 @@ class FileSyncService:
             school, created = self._sync_school(db, school_path.name)
             if created:
                 stats["schools"] += 1
-            if school is None:
-                continue
 
             # Hierarchical layout: school/sector/block/problems.json
             for sector_path in school_path.iterdir():
@@ -47,8 +45,6 @@ class FileSyncService:
                 sector, created = self._sync_sector(db, sector_path.name, school)
                 if created:
                     stats["sectors"] += 1
-                if sector is None:
-                    continue
 
                 for block_path in sector_path.iterdir():
                     if not block_path.is_dir():
@@ -57,21 +53,14 @@ class FileSyncService:
                     block, created = self._sync_block(db, block_path.name, block_path, sector)
                     if created:
                         stats["blocks"] += 1
-                    if block is None:
-                        continue
-                    stats["routes"] += self._sync_problems(
-                        db, block_path / "problems.json",
-                        block.school_id, block.school_name,
-                        block.sector_id, block.sector_name,
-                        block.id, block.name,
-                    )
+                    stats["routes"] += self._sync_problems(db, block, block_path / "problems.json")
 
         return stats
 
     def _dir_to_name(self, dir_name: str) -> str:
         return dir_name.replace("_", " ").title()
 
-    def _sync_school(self, db, school_dir_name: str) -> Tuple[Optional[models.School], bool]:
+    def _sync_school(self, db, school_dir_name: str) -> Tuple[models.School, bool]:
         display_name = self._dir_to_name(school_dir_name)
         school = crud.get_school_by_name(db, display_name)
         if school:
@@ -80,7 +69,7 @@ class FileSyncService:
         logger.info("Created school: %s", display_name)
         return school, True
 
-    def _sync_sector(self, db, sector_dir_name: str, school: models.School) -> Tuple[Optional[models.Sector], bool]:
+    def _sync_sector(self, db, sector_dir_name: str, school: models.School) -> Tuple[models.Sector, bool]:
         display_name = self._dir_to_name(sector_dir_name)
         sector = crud.get_sector_by_name(db, display_name, school.id)
         if sector:
@@ -92,7 +81,7 @@ class FileSyncService:
         logger.info("Created sector: %s in school %s", display_name, school.name)
         return sector, True
 
-    def _sync_block(self, db, block_dir_name: str, block_path: Path, sector: models.Sector) -> Tuple[Optional[models.Block], bool]:
+    def _sync_block(self, db, block_dir_name: str, block_path: Path, sector: models.Sector) -> Tuple[models.Block, bool]:
         display_name = self._dir_to_name(block_dir_name)
         lat, lng = block_geo(block_path)
 
@@ -124,49 +113,32 @@ class FileSyncService:
         logger.info("Created block: %s in sector %s", display_name, sector.name)
         return block, True
 
-    def _sync_problems(self, db, problems_file: Path,
-                       school_id, school_name,
-                       sector_id, sector_name,
-                       block_id, block_name) -> int:
+    def _sync_problems(self, db, block: models.Block, problems_file: Path) -> int:
         """Load problems.json and create routes."""
-        from app.problems_reader import load_problems
-
-        if not problems_file.exists():
-            return 0
-
-        problems = load_problems(str(problems_file))
         routes_created = 0
 
-        for problem in problems:
-            route_name = problem["name"]
+        for problem in load_problems(str(problems_file)):
+            fields = {k: problem.get(k) for k in ROUTE_FIELDS}
 
             # Route identity is (name, block): the same route name in
             # another block of the same school is a different route.
-            existing = crud.get_route_by_name(db, route_name, block_id)
+            existing = crud.get_route_by_name(db, problem["name"], block.id)
             if existing:
                 # Files are the source of truth: refresh mutable fields so
                 # grade/geometry edits propagate on re-import.
-                existing.grade = problem.get("grade")
-                existing.grade_ss = problem.get("grade_ss")
-                existing.length = problem.get("length")
-                existing.height = problem.get("height")
-                existing.geometry = problem.get("geometry")
+                for k, v in fields.items():
+                    setattr(existing, k, v)
                 continue
 
             crud.create_route(db, {
-                "school_id": school_id, "school_name": school_name,
-                "sector_id": sector_id, "sector_name": sector_name,
-                "block_id": block_id, "block_name": block_name,
-                "name": route_name,
-                "grade": problem.get("grade"),
-                "grade_ss": problem.get("grade_ss"),
-                "length": problem.get("length"),
-                "height": problem.get("height"),
-                "geometry": problem.get("geometry"),
+                "school_id": block.school_id, "school_name": block.school_name,
+                "sector_id": block.sector_id, "sector_name": block.sector_name,
+                "block_id": block.id, "block_name": block.name,
+                "name": problem["name"],
+                **fields,
             })
             routes_created += 1
 
         if routes_created:
-            label = block_name or school_name
-            logger.info("Created %d routes for %s", routes_created, label)
+            logger.info("Created %d routes for %s", routes_created, block.name)
         return routes_created

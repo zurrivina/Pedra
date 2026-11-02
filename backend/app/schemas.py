@@ -5,15 +5,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
-def _lat_lng_to_geometry(values):
-    """Input convention: a lat/lng pair becomes a POINT geometry."""
-    if isinstance(values, dict):
-        lat, lng = values.get("lat"), values.get("lng")
-        if lat is not None and lng is not None and not values.get("geometry"):
-            values["geometry"] = f"POINT ({lng} {lat})"
-    return values
-
-
 class _GeoInputMixin(BaseModel):
     """Input fields for entities that accept a location as lat/lng or WKT."""
 
@@ -23,7 +14,12 @@ class _GeoInputMixin(BaseModel):
 
     @model_validator(mode="before")
     def convert_lat_lng(cls, values):
-        return _lat_lng_to_geometry(values)
+        """Input convention: a lat/lng pair becomes a POINT geometry."""
+        if isinstance(values, dict):
+            lat, lng = values.get("lat"), values.get("lng")
+            if lat is not None and lng is not None and not values.get("geometry"):
+                values["geometry"] = f"POINT ({lng} {lat})"
+        return values
 
 
 class Route(BaseModel):
@@ -132,7 +128,3 @@ class UserCreate(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
-
-
-class TokenData(BaseModel):
-    username: Optional[str] = None
