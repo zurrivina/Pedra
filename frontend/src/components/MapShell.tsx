@@ -256,6 +256,11 @@ export default function MapShell() {
     }
   }, [])
 
+  // Routes of the block shown in 3D changed: reload the layer with fresh routes.
+  const onRoutesChanged = useCallback((block: Block) => {
+    if (loadedBlock?.id === block.id) void onLoadModel(block)
+  }, [loadedBlock, onLoadModel])
+
   const onDetail = useCallback((block: Block) => {
     setSelected({ kind: 'block', block })
     setMenu(null)
@@ -433,6 +438,8 @@ export default function MapShell() {
         onPickSector={leavingBlock(handlePickSector)}
         onPickBlock={handleBrowseBlock}
         onClear={leavingBlock(handleBrowseRoot)}
+        isAdmin={isAdmin}
+        onRoutesChanged={onRoutesChanged}
       />
 
       {menu && (
