@@ -175,31 +175,9 @@ export default function MapShell() {
   }, [])
 
   const handleMapLoad = useCallback((map: maplibregl.Map) => {
-    setIsMapLoaded(true)
+    // Layers first; the data effect below then fits the view and builds the hexels.
     initializeLayers(map)
-
-    const res = resForZoom(map.getZoom(), map.getCenter().lat)
-    resRef.current = res
-    rebuildHexelLayer(map, res)
-
-    const { blocks: currentBlocks } = dataRef.current
-    const blockFeatures = currentBlocks
-      .filter((block) => block.centroid_lat != null && block.centroid_lng != null)
-      .map((block) => [block.centroid_lng!, block.centroid_lat!])
-
-    if (!hasFittedRef.current && blockFeatures.length > 0) {
-      const coords = blockFeatures
-      const minLng = Math.min(...coords.map((c) => c[0]))
-      const maxLng = Math.max(...coords.map((c) => c[0]))
-      const minLat = Math.min(...coords.map((c) => c[1]))
-      const maxLat = Math.max(...coords.map((c) => c[1]))
-      const bounds = new maplibregl.LngLatBounds(
-        [minLng, minLat],
-        [maxLng, maxLat]
-      )
-      map.fitBounds(bounds, { padding: 50, duration: 0 })
-      hasFittedRef.current = true
-    }
+    setIsMapLoaded(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -367,6 +345,15 @@ export default function MapShell() {
 
   useEffect(() => {
     if (mapRef.current && isMapLoaded) {
+      // Fit once, whenever both the map and the blocks are ready (either may finish first).
+      const points = blocks
+        .filter((b) => b.centroid_lat != null && b.centroid_lng != null)
+        .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
+      if (!hasFittedRef.current && points.length > 0) {
+        const bounds = points.reduce((acc, p) => acc.extend(p), new maplibregl.LngLatBounds(points[0], points[0]))
+        mapRef.current.fitBounds(bounds, { padding: 50, duration: 0 })
+        hasFittedRef.current = true
+      }
       const res = resForZoom(mapRef.current.getZoom(), mapRef.current.getCenter().lat)
       resRef.current = res
       rebuildHexelLayer(mapRef.current, res)
