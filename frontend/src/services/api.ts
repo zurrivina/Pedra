@@ -6,6 +6,9 @@ export type School = {
 }
 
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:10000/api/v1'
+// Static demo (docs/demo-deploy.md): GETs read pre-exported JSON, there is no backend to write to.
+const dataUrl: string | undefined = import.meta.env.VITE_DATA_URL
+export const isStatic = Boolean(dataUrl)
 
 function getAuthHeaders(): Record<string, string> {
   const token = localStorage.getItem('pedra_access_token')
@@ -33,7 +36,8 @@ async function throwApiError(response: Response): Promise<never> {
 // One request path: optional auth header, shared error handling, JSON parse.
 async function req<T>(path: string, init?: RequestInit, auth = false): Promise<T> {
   if (auth) init = { ...init, headers: { ...init?.headers, ...getAuthHeaders() } }
-  const url = `${baseUrl}${path}`
+  // shortcut: static mode drops the query string; fine while the UI only fetches unfiltered lists.
+  const url = dataUrl ? `${dataUrl}${path.split('?')[0].replace(/\/$/, '')}.json` : `${baseUrl}${path}`
   const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) await throwApiError(response)
   return response.json()
@@ -103,7 +107,7 @@ export const fetchBlockRoutes = (blockId: string) =>
 // and returns a root-relative static path; the loader needs an absolute URL.
 export async function fetchBlockModelUrl(blockId: string): Promise<string> {
   const { url } = await req<{ url: string }>(`/blocks/${encodeURIComponent(blockId)}/model`)
-  return new URL(url, new URL(baseUrl).origin).href
+  return dataUrl ? `${dataUrl}/${url}` : new URL(url, new URL(baseUrl).origin).href
 }
 
 export const login = (username: string, password: string) =>
