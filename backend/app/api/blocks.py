@@ -24,7 +24,7 @@ def read_blocks(skip: int = 0, limit: int = 100, sector_id: Optional[UUID] = Non
 
 @router.get("/blocks/{block_id}", response_model=schemas.Block)
 def read_block(block_id: UUID, db: Session = Depends(get_db)):
-    db_block = crud.get_block_by_id(db, block_id=block_id)
+    db_block = db.get(models.Block, block_id)
     if db_block is None:
         raise HTTPException(status_code=404, detail="Block not found")
     return db_block
@@ -36,7 +36,7 @@ def create_block(
     db: Session = Depends(get_db),
     current_user: schemas.User = Depends(get_current_admin),
 ):
-    sector = crud.get_sector_by_id(db, sector_id=block.sector_id)
+    sector = db.get(models.Sector, block.sector_id)
     if sector is None:
         raise HTTPException(status_code=404, detail="Sector not found")
     data = block.model_dump()

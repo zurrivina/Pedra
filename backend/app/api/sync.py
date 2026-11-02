@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import crud, schemas
+from .. import models, schemas
 from ..database import MODELS_DIR, get_db
 from ..sync_service import FileSyncService
 from .auth import get_current_admin
@@ -40,12 +40,12 @@ def import_filesystem_entities(db: Session = Depends(get_db), current_user: sche
 @router.get("/blocks/{block_id}/model")
 def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
     """Resolve the block's .glb filename — the browser cannot list a directory."""
-    block = crud.get_block_by_id(db, block_id=block_id)
+    block = db.get(models.Block, block_id)
     if not block:
         raise HTTPException(status_code=404, detail="Block not found")
 
     # model_path is user input (POST /blocks/): refuse anything that resolves
-    # outside the uploads root, same rule as get_block_metadata above.
+    # outside the uploads root.
     block_dir = (MODELS_DIR / block.model_path).resolve() if block.model_path else None
     if block_dir is None or not block_dir.is_relative_to(MODELS_DIR):
         raise HTTPException(status_code=404, detail="Block has no 3D model")
