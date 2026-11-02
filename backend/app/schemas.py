@@ -2,24 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
-
-
-class _GeoInputMixin(BaseModel):
-    """Input fields for entities that accept a location as lat/lng or WKT."""
-
-    lat: Optional[float] = None
-    lng: Optional[float] = None
-    geometry: Optional[str] = None
-
-    @model_validator(mode="before")
-    def convert_lat_lng(cls, values):
-        """Input convention: a lat/lng pair becomes a POINT geometry."""
-        if isinstance(values, dict):
-            lat, lng = values.get("lat"), values.get("lng")
-            if lat is not None and lng is not None and not values.get("geometry"):
-                values["geometry"] = f"POINT ({lng} {lat})"
-        return values
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Route(BaseModel):
@@ -44,7 +27,7 @@ class Route(BaseModel):
 
 
 class Block(BaseModel):
-    """Response schema. Creation input is BlockCreate (lat/lng -> geometry)."""
+    """Response schema. """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,15 +47,6 @@ class Block(BaseModel):
     centroid_lng: Optional[float] = None
 
 
-class BlockCreate(_GeoInputMixin):
-    name: str
-    sector_id: UUID
-    model_path: Optional[str] = None
-    h3_index: Optional[str] = None
-    centroid_lat: Optional[float] = None
-    centroid_lng: Optional[float] = None
-
-
 class Sector(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -83,21 +57,12 @@ class Sector(BaseModel):
     geometry: Optional[str] = None
 
 
-class SectorCreate(_GeoInputMixin):
-    name: str
-    school_id: UUID
-
-
 class School(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     name: str
     geometry: Optional[str] = None
-
-
-class SchoolCreate(_GeoInputMixin):
-    name: str
 
 
 class User(BaseModel):

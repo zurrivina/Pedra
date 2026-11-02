@@ -7,16 +7,12 @@ import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
-import { CreateSchoolPanel, CreateSectorPanel, CreateBlockPanel } from './CreatePanel'
 import SyncPanel from './SyncPanel'
 import HexelMenu from './HexelMenu'
 import InfoPanel, { type Selected } from './InfoPanel'
 
 const PANELS = {
   login: LoginPanel,
-  'create-school': CreateSchoolPanel,
-  'create-sector': CreateSectorPanel,
-  'create-block': CreateBlockPanel,
   sync: SyncPanel,
 }
 type ActivePanel = keyof typeof PANELS | null
@@ -406,9 +402,6 @@ export default function MapShell() {
         <div className="admin-bar">
           {isAdmin ? (
             <>
-              <button onClick={() => setActivePanel('create-school')}>Create school</button>
-              <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
-              <button onClick={() => setActivePanel('create-block')}>Create block</button>
               <button onClick={() => setActivePanel('sync')}>Sync</button>
             </>
           ) : (

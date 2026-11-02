@@ -117,10 +117,6 @@ export const login = (username: string, password: string) =>
     body: new URLSearchParams({ username, password }).toString(),
   })
 
-export const createSchool = (payload: Partial<School>) => req<School>('/schools/', post(payload), true)
-export const createSector = (payload: Partial<Sector>) => req<Sector>('/sectors/', post(payload), true)
-export const createBlock = (payload: Partial<Block>) => req<Block>('/blocks/', post(payload), true)
-
 export const register = (username: string, email: string, password: string) =>
   req<Record<string, unknown>>('/auth/register', post({ username, email, password }))
 
