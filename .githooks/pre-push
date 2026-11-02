@@ -1,0 +1,11 @@
+#!/bin/sh
+# Block direct pushes to main: changes land only through PRs.
+# GitHub Free + private repo cannot enforce this server-side.
+# Enable once per clone: git config core.hooksPath .githooks
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: direct push to main is not allowed; open a PR instead." >&2
+    exit 1
+  fi
+done
+exit 0
