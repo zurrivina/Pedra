@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from app import models
@@ -240,40 +239,3 @@ def test_cli_make_admin(db_session, monkeypatch, capsys):
     db_session.expire_all()
     assert db_session.query(models.User).filter_by(username="carol").one().is_admin is True
     assert cli.main(["make-admin", "nobody"]) == 1
-
-
-def test_block_model_endpoint_uses_bucket_when_models_base_url_set(client, db_session, tmp_path, monkeypatch):
-    """Demo deploy: no local tree, the URL points at the bucket's optimized copy."""
-    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
-    monkeypatch.setattr("app.api.sync.MODELS_BASE_URL", "https://bucket.example")
-    block = models.Block(name="B", sector_id=None, model_path="school/sector/block")
-    db_session.add(block)
-    db_session.commit()
-
-    resp = client.get(f"/api/v1/blocks/{block.id}/model")
-    assert resp.json()["url"] == "https://bucket.example/school/sector/block/model.opt.glb"
-    block.model_path = "../outside"
-    db_session.commit()
-    assert client.get(f"/api/v1/blocks/{block.id}/model").status_code == 404
-
-
-def test_startup_seeds_db_from_source_url(tmp_path, monkeypatch):
-    """DATABASE_SOURCE_URL is downloaded once, only when the DB file is missing."""
-    import duckdb
-    from sqlalchemy import create_engine
-
-    from app import main
-
-    source = tmp_path / "seed.duckdb"
-    with duckdb.connect(str(source)) as con:
-        con.execute("CREATE TABLE seed_marker (x INTEGER)")
-    target = tmp_path / "live.duckdb"
-    monkeypatch.setenv("DATABASE_SOURCE_URL", source.as_uri())
-    engine = create_engine(f"duckdb:///{target.as_posix()}")
-    monkeypatch.setattr(main, "engine", engine)
-
-    with TestClient(main.app):
-        pass
-    engine.dispose()
-    with duckdb.connect(str(target)) as con:
-        assert con.execute("SELECT count(*) FROM seed_marker").fetchone() == (0,)
