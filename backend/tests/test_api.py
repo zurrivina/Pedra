@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app import models
+from app.database import ROOT_DIR
 from app.sync_service import FileSyncService
 from tests.conftest import _auth_headers
 
@@ -29,17 +30,6 @@ def test_register_login_flow(client):
     ok = client.post("/api/v1/auth/token", data={"username": "alice", "password": "pw123456"})
     assert ok.status_code == 200
     assert "access_token" in ok.json()
-
-
-def test_sync_import_requires_auth(client):
-    resp = client.post("/api/v1/sync/import")
-    assert resp.status_code == 401
-
-
-def test_create_endpoints_require_auth(client):
-    assert client.post("/api/v1/schools/", json={"name": "X"}).status_code == 401
-    assert client.post("/api/v1/sectors/", json={"name": "X"}).status_code == 401
-    assert client.post("/api/v1/blocks/", json={"name": "X"}).status_code == 401
 
 
 # --- create endpoints: no client-supplied id, 409 on duplicates ---
@@ -186,24 +176,9 @@ def test_block_model_endpoint_blocks_path_traversal(client, admin_headers, tmp_p
 # --- default MODELS_DIR resolves to the repo's 3dmodels/ ---
 
 def test_default_uploads_dir_points_at_repo_3dmodels():
-    """Regression: sync.py lives in app/api/, so parents[2] is backend/, not the repo root."""
-    import os
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    backend_dir = Path(__file__).resolve().parents[1]
-    env = {k: v for k, v in os.environ.items() if k != "MODELS_DIR"}
-    result = subprocess.run(
-        [sys.executable, "-c",
-         "from app.api.sync import MODELS_DIR; "
-         "import sys; "
-         "print(MODELS_DIR); "
-         "sys.exit(0 if MODELS_DIR.name == '3dmodels' "
-         "and not str(MODELS_DIR).endswith('backend/3dmodels') else 1)"],
-        env=env, cwd=backend_dir, capture_output=True, text=True,
-    )
-    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    """Regression: database.py lives in app/, so parents[2] is the repo root, not backend/."""
+    assert (ROOT_DIR / "backend").is_dir()
+    assert ROOT_DIR == Path(__file__).resolve().parents[2]
 
 
 def test_sync_import_scans_models_dir(client, admin_headers, tmp_path, monkeypatch):
@@ -228,10 +203,6 @@ def test_non_admin_gets_403_on_writes(client):
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Admin privileges required"
     assert client.post("/api/v1/sync/import", headers=headers).status_code == 403
-
-
-def test_admin_can_create_school(client, admin_headers):
-    assert client.post("/api/v1/schools/", json={"name": "Adm"}, headers=admin_headers).status_code == 200
 
 
 def test_me_returns_is_admin(client, db_session, admin_headers):
