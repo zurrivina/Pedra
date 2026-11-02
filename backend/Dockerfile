@@ -12,7 +12,7 @@ RUN apt-get update && \
 # Add Poetry to PATH (Poetry v1.5+)
 ENV PATH="/root/.local/bin:$PATH"
 
-COPY pyproject.toml poetry.lock* README.md ./
+COPY pyproject.toml poetry.lock* ./
 
 # Runtime dependencies only; test tooling lives in the dev group
 RUN poetry config virtualenvs.create false --local && \
