@@ -1,10 +1,9 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import type { Block } from '../services/api'
-import { cellToParent, cellToLatLng, cellsToMultiPolygon, gridDistance, gridPathCells } from 'h3-js'
+import { cellToParent, cellToLatLng, cellsToMultiPolygon, getHexagonEdgeLengthAvg, gridDistance, gridPathCells } from 'h3-js'
 import type { FeatureCollection } from 'geojson'
 
-// --- H3 resolution math (Task 1) ---
-import { getHexagonEdgeLengthAvg } from 'h3-js'
+// --- H3 resolution math ---
 
 export const TARGET_CELL_PX = 48
 
@@ -48,7 +47,7 @@ export function minZoomForBand(band: ResBand, lat: number): number {
   return 22
 }
 
-// --- H3 hexel aggregation (Task 2) ---
+// --- H3 hexel aggregation  ---
 
 export type EntityRef = { kind: 'block' | 'sector' | 'school'; id: string; name: string; lat: number; lng: number }
 
@@ -57,39 +56,24 @@ export type MapCell = { h3: string; lat: number; lng: number; entities: EntityRe
 export type Names = { sectors: Record<string, string>; schools: Record<string, string> }
 
 export function groupCells(blocks: Block[], res: number, names: Names): MapCell[] {
-  // Precompute global sector and school centroids over ALL blocks with h3_index
-  const sectorSums = new Map<string, { lat: number; lng: number; count: number }>()
-  const schoolSums = new Map<string, { lat: number; lng: number; count: number }>()
-
-  for (const block of blocks) {
-    if (!block.h3_index) continue
-    if (block.centroid_lat == null || block.centroid_lng == null) continue
-
-    const sectorKey = block.sector_id
-    const schoolKey = block.school_id
-
-    const sectorAcc = sectorSums.get(sectorKey) ?? { lat: 0, lng: 0, count: 0 }
-    sectorAcc.lat += block.centroid_lat
-    sectorAcc.lng += block.centroid_lng
-    sectorAcc.count += 1
-    sectorSums.set(sectorKey, sectorAcc)
-
-    const schoolAcc = schoolSums.get(schoolKey) ?? { lat: 0, lng: 0, count: 0 }
-    schoolAcc.lat += block.centroid_lat
-    schoolAcc.lng += block.centroid_lng
-    schoolAcc.count += 1
-    schoolSums.set(schoolKey, schoolAcc)
+  // Global centroids over ALL blocks with h3_index
+  const meanBy = (keyOf: (b: Block) => string) => {
+    const sums = new Map<string, { lat: number; lng: number; count: number }>()
+    for (const block of blocks) {
+      if (!block.h3_index) continue
+      if (block.centroid_lat == null || block.centroid_lng == null) continue
+      const acc = sums.get(keyOf(block)) ?? { lat: 0, lng: 0, count: 0 }
+      acc.lat += block.centroid_lat
+      acc.lng += block.centroid_lng
+      acc.count += 1
+      sums.set(keyOf(block), acc)
+    }
+    const means = new Map<string, { lat: number; lng: number }>()
+    for (const [key, acc] of sums) means.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
+    return means
   }
-
-  const sectorPositions = new Map<string, { lat: number; lng: number }>()
-  for (const [key, acc] of sectorSums) {
-    sectorPositions.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
-  }
-
-  const schoolPositions = new Map<string, { lat: number; lng: number }>()
-  for (const [key, acc] of schoolSums) {
-    schoolPositions.set(key, { lat: acc.lat / acc.count, lng: acc.lng / acc.count })
-  }
+  const sectorPositions = meanBy((b) => b.sector_id)
+  const schoolPositions = meanBy((b) => b.school_id)
 
   // Per entity at this band: the set of cells holding its blocks
   const band = resBand(res)

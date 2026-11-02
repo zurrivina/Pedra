@@ -279,18 +279,6 @@
 }
 
 /* Detail panels */
-.detail-panel {
-  pointer-events: auto;
-  background: white;
-  border-radius: 12px;
-  padding: 16px;
-  width: 320px;
-  max-height: 100%;
-  overflow-y: auto;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
-}
-
 .detail-panel-header {
   display: flex;
   justify-content: space-between;
@@ -298,13 +286,6 @@
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid #e5e7eb;
-}
-
-.detail-panel-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #111827;
 }
 
 .detail-panel-close {
@@ -370,22 +351,6 @@
   background: #f9fafb;
   border-radius: 6px;
   border: 1px solid #e5e7eb;
-}
-
-.detail-panel-list button {
-  background: transparent;
-  border: none;
-  color: #3b82f6;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
-  width: 100%;
-}
-
-.detail-panel-list button:hover {
-  text-decoration: underline;
 }
 
 .route-grade {
@@ -512,12 +477,6 @@
     max-width: none;
     max-height: 60vh;
     overflow-y: auto;
-    border-radius: 12px 12px 0 0;
-  }
-
-  .detail-panel {
-    width: 100%;
-    max-height: 60vh;
     border-radius: 12px 12px 0 0;
   }
 
