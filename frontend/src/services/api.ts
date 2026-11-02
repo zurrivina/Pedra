@@ -84,6 +84,13 @@ export type Sector = {
   created_at?: string
 }
 
+// Pose of the 3D model relative to its block centroid: metres (east, up, north), degrees (Euler XYZ), uniform scale.
+export type BlockTransform = {
+  translate: [number, number, number]
+  rotate: [number, number, number]
+  scale: number
+}
+
 export type Block = {
   id: string
   sector_id: string
@@ -96,6 +103,7 @@ export type Block = {
   h3_index?: string | null
   centroid_lat: number
   centroid_lng: number
+  transform?: BlockTransform | null
   created_at?: string
 }
 
@@ -159,3 +167,10 @@ export const register = (username: string, email: string, password: string) =>
 
 export const importFromFilesystem = () =>
   req<{ imported: Record<string, number> }>('/sync/import', { method: 'POST' }, true)
+
+export const updateBlockTransform = (blockId: string, transform: BlockTransform) =>
+  req<Block>(`/blocks/${encodeURIComponent(blockId)}/transform`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(transform),
+  }, true)

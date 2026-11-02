@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, isStatic, type School, type Sector, type Block } from '../services/api'
+import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, updateBlockTransform, isStatic, type School, type Sector, type Block, type BlockTransform } from '../services/api'
 import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
 import SyncPanel from './SyncPanel'
+import AdjustModelPanel from './AdjustModelPanel'
 import HexelMenu from './HexelMenu'
 import InfoPanel, { type Selected } from './InfoPanel'
 
@@ -42,6 +43,7 @@ export default function MapShell() {
 
   const [menu, setMenu] = useState<{ x: number; y: number; cell: MapCell } | null>(null)
   const [loadedBlock, setLoadedBlock] = useState<Block | null>(null)
+  const [adjusting, setAdjusting] = useState(false)
   const [modelError, setModelError] = useState<string | null>(null)
 
   const resRef = useRef<number | null>(null)
@@ -265,8 +267,22 @@ export default function MapShell() {
   const handleUnloadModel = useCallback(() => {
     modelLayerRef.current?.clear()
     setLoadedBlock(null)
+    setAdjusting(false)
     setModelError(null)
   }, [])
+
+  const handleSaveTransform = useCallback(async (transform: BlockTransform) => {
+    if (!loadedBlock) return
+    const updated = await updateBlockTransform(loadedBlock.id, transform)
+    setLoadedBlock(updated)
+    setBlocks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)))
+    setAdjusting(false)
+  }, [loadedBlock])
+
+  const handleCancelAdjust = useCallback(() => {
+    modelLayerRef.current?.setTransform(loadedBlock?.transform ?? null)
+    setAdjusting(false)
+  }, [loadedBlock])
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
@@ -450,8 +466,20 @@ export default function MapShell() {
       {loadedBlock && (
         <div className="model-chip">
           <span>{loadedBlock.name}</span>
+          {isAdmin && !isStatic && !adjusting && (
+            <button className="adjust-button" onClick={() => setAdjusting(true)}>Adjust model</button>
+          )}
           <button onClick={handleUnloadModel} aria-label="Descargar modelo">✕</button>
         </div>
+      )}
+
+      {loadedBlock && adjusting && (
+        <AdjustModelPanel
+          initial={loadedBlock.transform ?? null}
+          onChange={(t) => modelLayerRef.current?.setTransform(t)}
+          onSave={handleSaveTransform}
+          onCancel={handleCancelAdjust}
+        />
       )}
 
       {modelError && <div className="model-error">{modelError}</div>}
