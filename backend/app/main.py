@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from . import models
-from .api import auth, blocks, schools, sectors, sync
+from .api import auth, blocks, routes, schools, sectors, sync
 from .database import MODELS_DIR, engine
 
 
@@ -47,6 +47,7 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(schools.router, prefix="/api/v1", tags=["schools"])
 app.include_router(sectors.router, prefix="/api/v1", tags=["sectors"])
 app.include_router(blocks.router, prefix="/api/v1", tags=["blocks"])
+app.include_router(routes.router, prefix="/api/v1", tags=["routes"])
 app.include_router(sync.router, prefix="/api/v1", tags=["sync"])
 
 

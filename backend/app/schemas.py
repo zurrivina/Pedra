@@ -43,6 +43,30 @@ class Route(BaseModel):
     geometry: Optional[str] = None
 
 
+class Position(BaseModel):
+    lat: float
+    lon: float
+    height: float
+
+
+class RouteWrite(BaseModel):
+    name: str = Field(min_length=1)
+    grade: Optional[str] = None
+    grade_ss: Optional[str] = None
+    length: Optional[float] = None
+    height: Optional[float] = None
+    positions: list[Position] = []
+
+
+class RouteUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1)
+    grade: Optional[str] = None
+    grade_ss: Optional[str] = None
+    length: Optional[float] = None
+    height: Optional[float] = None
+    positions: Optional[list[Position]] = None
+
+
 class Block(BaseModel):
     """Response schema. Creation input is BlockCreate (lat/lng -> geometry)."""
 
