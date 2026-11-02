@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..database import MODELS_DIR, get_db
+from ..database import MODELS_BASE_URL, MODELS_DIR, get_db
 from ..sync_service import FileSyncService
 from .auth import get_current_admin
 
@@ -49,6 +49,9 @@ def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
     block_dir = (MODELS_DIR / block.model_path).resolve() if block.model_path else None
     if block_dir is None or not block_dir.is_relative_to(MODELS_DIR):
         raise HTTPException(status_code=404, detail="Block has no 3D model")
+    if MODELS_BASE_URL:
+        # No local tree to inspect: the bucket only holds the optimized copy.
+        return {"url": f"{MODELS_BASE_URL}/{block_dir.relative_to(MODELS_DIR).as_posix()}/model.opt.glb"}
 
     # model.opt.glb is the compressed copy (see AGENTS.md asset pipeline).
     opt = block_dir / "model.opt.glb"

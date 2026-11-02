@@ -1,6 +1,8 @@
 import logging
 import os
+import urllib.request
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +20,11 @@ async def lifespan(_: FastAPI):
     # from 3dmodels/ via POST /sync/import, but users are NOT: never delete the
     # DB to change a column. create_all skips existing tables, so new columns
     # on them need an explicit idempotent ALTER below.
+    source = os.getenv("DATABASE_SOURCE_URL")
+    db_file = Path(engine.url.database)
+    if source and not db_file.exists():
+        # Demo deploy: seed the DB from a bucket; the host disk is ephemeral, so it resets on restart.
+        urllib.request.urlretrieve(source, db_file)
     models.Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE"))

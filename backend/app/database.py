@@ -10,6 +10,8 @@ from sqlalchemy.pool import NullPool
 ROOT_DIR = Path(__file__).resolve().parents[2]
 # Single source of truth for the 3dmodels/ root (static mount + sync).
 MODELS_DIR = Path(os.getenv("MODELS_DIR", str(ROOT_DIR / "3dmodels"))).resolve()
+# Demo deploy: public bucket holding the same tree (model.opt.glb only); unset = serve from MODELS_DIR.
+MODELS_BASE_URL = os.getenv("MODELS_BASE_URL", "").rstrip("/")
 DB_PATH = ROOT_DIR / "databases" / "main.duckdb"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", f"duckdb:///{DB_PATH.as_posix()}")
