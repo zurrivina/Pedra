@@ -47,7 +47,7 @@ export function minZoomForBand(band: ResBand, lat: number): number {
   return 22
 }
 
-// --- H3 hexel aggregation  ---
+// --- H3 hexel aggregation ---
 
 export type EntityRef = { kind: 'block' | 'sector' | 'school'; id: string; name: string; lat: number; lng: number }
 

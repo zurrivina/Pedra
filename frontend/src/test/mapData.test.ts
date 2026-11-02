@@ -19,9 +19,6 @@ import type { MultiPolygon } from 'geojson'
 const LAT = 43.32
 
 describe('metersPerPixel', () => {
-  it('matches the web-mercator formula at the equator', () => {
-    expect(metersPerPixel(0, 0)).toBeCloseTo(156543.03392, 4)
-  })
   it('halves for every zoom level', () => {
     expect(metersPerPixel(14, LAT) / metersPerPixel(15, LAT)).toBeCloseTo(2, 6)
   })

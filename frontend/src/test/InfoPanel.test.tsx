@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { useState } from 'react'
-import InfoPanel from '../components/InfoPanel'
-import { browseLevel, type Selected } from '../map/browse'
+import InfoPanel, { browseLevel, type Selected } from '../components/InfoPanel'
 import type { School, Sector, Block } from '../services/api'
 
 vi.mock('../services/api', () => ({

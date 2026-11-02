@@ -3,7 +3,6 @@ import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block, importFromFilesystem } from '../services/api'
 import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
-import type { Selected } from '../map/browse'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
@@ -13,7 +12,7 @@ import CreateSectorPanel from './CreateSectorPanel'
 import CreateBlockPanel from './CreateBlockPanel'
 import SyncPanel from './SyncPanel'
 import HexelMenu from './HexelMenu'
-import InfoPanel from './InfoPanel'
+import InfoPanel, { type Selected } from './InfoPanel'
 
 type ActivePanel = 'login' | 'create-school' | 'create-sector' | 'create-block' | 'sync' | null
 
