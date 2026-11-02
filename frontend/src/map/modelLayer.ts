@@ -30,7 +30,7 @@ const ALT_OFFSET = 0.5
 
 /**
  * A WKT vertex (lng, lat, alt) in the model's local frame: metres east (+x),
- * metres above the lowest route vertex (+y), metres north (+z).
+ * metres above the lowest route vertex (+y), metres north (-z).
  *
  * That is the frame render()'s T·S matrix expects, so placement happens once
  * per frame instead of being baked into the geometry (baking it and then
@@ -44,11 +44,11 @@ export function toLocalPoint(
   const originMerc = maplibregl.MercatorCoordinate.fromLngLat(origin)
   const merc = maplibregl.MercatorCoordinate.fromLngLat([lng, lat])
   const scale = originMerc.meterInMercatorCoordinateUnits()
-  // mercator y grows southward, hence the negation to put north on +z.
+  // mercator y grows southward, like glTF's +z: north lands on -z.
   return new THREE.Vector3(
     (merc.x - originMerc.x) / scale,
     alt - minAlt,
-    -(merc.y - originMerc.y) / scale,
+    (merc.y - originMerc.y) / scale,
   )
 }
 
@@ -105,9 +105,8 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
       scene = new THREE.Scene()
       // In threejs, y points up - we're rotating the scene such that its y points along maplibre's up.
       scene.rotateX(Math.PI / 2)
-      // In threejs, z points toward the viewer - mirroring it such that z points along maplibre's north.
-      scene.scale.multiply(new THREE.Vector3(1, 1, -1))
-      // We now have a scene with (x=east, y=up, z=north).
+      // We now have a scene with (x=east, y=up, z=south): glTF's convention,
+      // north on -z. Mirroring z here flips every model east-west.
 
       renderer = new THREE.WebGLRenderer({
         canvas: map.getCanvas(),

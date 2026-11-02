@@ -13,11 +13,11 @@ describe('toLocalPoint', () => {
     expect(p.z).toBeCloseTo(0, 9)
   })
 
-  it('maps a vertex north of the origin to +z', () => {
+  it('maps a vertex north of the origin to -z (glTF convention)', () => {
     const p = toLocalPoint([ORIGIN[0], ORIGIN[1] + 0.001, MIN_ALT], ORIGIN, MIN_ALT)
-    // 0.001° of latitude is ~111 m; mercator y grows southward, so the
-    // negation on y is what puts north on +z.
-    expect(p.z).toBeGreaterThan(100)
+    // 0.001° of latitude is ~111 m; north must be -z like the GLB exporter's
+    // (e, u, -n), or routes and models end up mirrored.
+    expect(p.z).toBeLessThan(-100)
     expect(Math.abs(p.x)).toBeLessThan(1e-6)
   })
 

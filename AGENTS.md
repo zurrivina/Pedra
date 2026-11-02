@@ -81,7 +81,7 @@ server-side; the versioned `.githooks/pre-push` blocks direct pushes to `main`
 - **H3 hexel navigation** (in `frontend/src/map/mapData.ts`) — `resForZoom(zoom, lat)` picks the H3 resolution whose `cellWidthPx` is closest (log-ratio) to `TARGET_CELL_PX = 48` px at the map-center latitude; resolution bands via `resBand`: 15-13 -> blocks, 12-11 -> sectors, <=10 -> schools; each entity (school/sector/block) renders as ONE merged MultiPolygon (`cellsToMultiPolygon`): `groupCells` collects the entity's cells and `joinCells` links disconnected parts with the shortest `gridPathCells` path (Prim-style; skipped if h3 throws), so path cells are clickable too; one label per entity, clicking a cell opens the hexel menu. Picking an entity flies to the next level: `cameraForBounds` over its children, zoom clamped to at least `minZoomForBand(nextBand, lat)` (school -> sectors, sector/block -> blocks)
 - **Terrain style** — PNOA ortofoto raster basemap (IGN WMTS over https) + Mapterhorn DEM (source type `raster-dem`, tiles from `https://tiles.mapterhorn.com/tilejson.json`, no hillshade layer) + sky; `terrain: { exaggeration: 1 }`, `maxPitch: 90`
 - **`.glb` tiles** in `3dmodels/{school}/{sector}/{block}/tiles/` hierarchy
-- **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/+z)
+- **Routes**: WKT LINESTRINGZ format, converted to local metres (east/+x, up/+y, north/-z — glTF convention, same as the GLB exporter's (e, u, -n))
   relative to the block centroid when the model loads — placement itself happens per
   frame in `render()`
 - **Layers**: `map.addLayer` must run inside `map.on('load')` (MapLibre throws otherwise)
