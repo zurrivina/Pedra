@@ -9,7 +9,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # scan the full history, not just the tip
       - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --redact -v
@@ -20,8 +20,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       # Runners don't ship poetry; pipx is preinstalled
@@ -35,8 +35,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -54,7 +54,7 @@ jobs:
     env:
       SECRET_KEY: ci-smoke
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # 3dmodels/ is gitignored, so it is absent on the runner
       - run: mkdir -p 3dmodels databases
       - run: docker compose up --build -d
