@@ -27,6 +27,13 @@ docker compose up --build -d
 
 CI runs backend pytest, frontend lint/test/build and a docker compose smoke
 test (health + schools endpoints) on every push/PR (`.github/workflows/ci.yml`).
+It also runs a gitleaks secret scan over the full history, and pytest and the
+Vite build fail on any warning.
+
+**Contribution policy:** `main` changes only through PRs merged by the owner
+after a fully green CI. GitHub Free + private repo cannot enforce this
+server-side; the versioned `.githooks/pre-push` blocks direct pushes to `main`
+(enable per clone with `git config core.hooksPath .githooks`).
 
 ## Architecture
 

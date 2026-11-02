@@ -24,7 +24,11 @@ pytz = "^2024.1"
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.3"
 pytest-asyncio = "^0.21.1"
-httpx = "^0.25.0"
+httpx2 = "^2.16.0"
+
+[tool.pytest.ini_options]
+# Any warning fails the suite (CI policy: no failures, no warnings)
+filterwarnings = ["error"]
 
 [build-system]
 requires = ["poetry-core"]
