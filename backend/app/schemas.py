@@ -1,8 +1,9 @@
+import math
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class Route(BaseModel):
@@ -50,6 +51,20 @@ class RouteUpdate(BaseModel):
     positions: Optional[list[Position]] = None
 
 
+class ModelTransform(BaseModel):
+    """Model placement relative to the block anchor: metres (east, up, north), degrees, uniform scale."""
+
+    translate: tuple[float, float, float]
+    rotate: tuple[float, float, float]
+    scale: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _finite(self):
+        if not all(math.isfinite(v) for v in (*self.translate, *self.rotate, self.scale)):
+            raise ValueError("transform values must be finite")
+        return self
+
+
 class Block(BaseModel):
     """Response schema. """
 
@@ -69,6 +84,7 @@ class Block(BaseModel):
     h3_index: Optional[str] = None
     centroid_lat: Optional[float] = None
     centroid_lng: Optional[float] = None
+    transform: Optional[ModelTransform] = None
 
 
 class Sector(BaseModel):
