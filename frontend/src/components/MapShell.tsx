@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, type School, type Sector, type Block } from '../services/api'
+import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, isStatic, type School, type Sector, type Block } from '../services/api'
 import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
@@ -396,7 +396,7 @@ export default function MapShell() {
         </div>
       )}
 
-      {!isAuthenticated && (
+      {!isAuthenticated && !isStatic && (
         <button className="login-button" onClick={() => setActivePanel('login')}>
           Login
         </button>

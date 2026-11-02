@@ -1,4 +1,4 @@
-.PHONY: dev up down lint test optimize-models
+.PHONY: dev up down lint test optimize-models demo-build demo-deploy
 
 # --- Dev servers ---
 # Ctrl-C stops both: the trap kills the whole process group, backgrounded uvicorn included.
@@ -27,3 +27,10 @@ test:
 # Writes model.opt.glb next to each model.glb (env: MODEL_MAX_TRIANGLES, MODEL_TEXTURE_SIZE)
 optimize-models:
 	scripts/optimize-models.sh
+
+# Static read-only demo on Cloudflare Pages (env: PAGES_PROJECT). See docs/demo-deploy.md
+demo-build:
+	scripts/deploy-demo.sh --build-only
+
+demo-deploy:
+	scripts/deploy-demo.sh

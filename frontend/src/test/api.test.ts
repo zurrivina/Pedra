@@ -140,3 +140,22 @@ describe('API Service', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('static demo mode (VITE_DATA_URL)', () => {
+  it('maps GETs to exported JSON files and models under the data root', async () => {
+    vi.stubEnv('VITE_DATA_URL', '/data')
+    vi.resetModules()
+    const api = await import('../services/api')
+    const ok = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) })
+    mockFetch.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok({ url: '3dmodels/s/x/b/model.opt.glb' }))
+
+    await api.fetchSectors()
+    await api.fetchBlockRoutes('b1')
+    const model = await api.fetchBlockModelUrl('b1')
+
+    expect(mockFetch.mock.calls.map((c) => c[0])).toEqual(['/data/sectors.json', '/data/blocks/b1/routes.json', '/data/blocks/b1/model.json'])
+    expect(model).toBe('/data/3dmodels/s/x/b/model.opt.glb')
+    expect(api.isStatic).toBe(true)
+    vi.unstubAllEnvs()
+  })
+})
