@@ -40,10 +40,12 @@ type Props = {
   onPickSector: (sector: Sector) => void
   onPickBlock: (block: Block) => void
   onClear: () => void
+  isAdmin?: boolean
+  onRoutesChanged?: (block: Block) => void
 }
 
 // One tree: picking a row expands it in place; picking an open row collapses it to its parent.
-export default function InfoPanel({ schools, sectors, blocks, selected, onPickSchool, onPickSector, onPickBlock, onClear }: Props) {
+export default function InfoPanel({ schools, sectors, blocks, selected, onPickSchool, onPickSector, onPickBlock, onClear, isAdmin, onRoutesChanged }: Props) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { school: openSchool, sector: openSector } = browseLevel(selected, schools, sectors)
   const openBlock = selected?.kind === 'block' ? selected.block : null
@@ -65,7 +67,7 @@ export default function InfoPanel({ schools, sectors, blocks, selected, onPickSc
         <button className="info-row" aria-expanded={open} onClick={() => (open && openSector ? onPickSector(openSector) : onPickBlock(block))}>
           {block.name}
         </button>
-        {open && <BlockPanel block={block} />}
+        {open && <BlockPanel block={block} isAdmin={isAdmin} onChanged={onRoutesChanged} />}
       </li>
     )
   }

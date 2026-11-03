@@ -1,22 +1,19 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, isStatic, type School, type Sector, type Block } from '../services/api'
+import { fetchSchools, fetchSectors, fetchBlocks, fetchBlockRoutes, updateBlockTransform, isStatic, type School, type Sector, type Block, type BlockTransform } from '../services/api'
 import { resForZoom, resBand, groupCells, cellsToGeoJSON, menuFor, TERRAIN_STYLE, minZoomForBand, type ResBand, type MapCell, type EntityRef, type Names } from '../map/mapData'
 import { createModelLayer } from '../map/modelLayer'
 import { latLngToCell } from 'h3-js'
 import { useAuth } from '../hooks/useAuth'
 import LoginPanel from './LoginPanel'
-import { CreateSchoolPanel, CreateSectorPanel, CreateBlockPanel } from './CreatePanel'
 import SyncPanel from './SyncPanel'
+import AdjustModelPanel from './AdjustModelPanel'
 import HexelMenu from './HexelMenu'
 import InfoPanel, { type Selected } from './InfoPanel'
 
 const PANELS = {
   login: LoginPanel,
-  'create-school': CreateSchoolPanel,
-  'create-sector': CreateSectorPanel,
-  'create-block': CreateBlockPanel,
   sync: SyncPanel,
 }
 type ActivePanel = keyof typeof PANELS | null
@@ -27,7 +24,7 @@ const centroidsOf = (list: Block[]) =>
     .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
 
 const HIT_PX = 24
-// Close enough to inspect a block's textured model (maxZoom is 24).
+// Close enough to inspect a block's textured model (maxZoom is 23).
 const BLOCK_ZOOM = 21
 
 export default function MapShell() {
@@ -46,6 +43,7 @@ export default function MapShell() {
 
   const [menu, setMenu] = useState<{ x: number; y: number; cell: MapCell } | null>(null)
   const [loadedBlock, setLoadedBlock] = useState<Block | null>(null)
+  const [adjusting, setAdjusting] = useState(false)
   const [modelError, setModelError] = useState<string | null>(null)
 
   const resRef = useRef<number | null>(null)
@@ -256,6 +254,11 @@ export default function MapShell() {
     }
   }, [])
 
+  // Routes of the block shown in 3D changed: reload the layer with fresh routes.
+  const onRoutesChanged = useCallback((block: Block) => {
+    if (loadedBlock?.id === block.id) void onLoadModel(block)
+  }, [loadedBlock, onLoadModel])
+
   const onDetail = useCallback((block: Block) => {
     setSelected({ kind: 'block', block })
     setMenu(null)
@@ -264,8 +267,22 @@ export default function MapShell() {
   const handleUnloadModel = useCallback(() => {
     modelLayerRef.current?.clear()
     setLoadedBlock(null)
+    setAdjusting(false)
     setModelError(null)
   }, [])
+
+  const handleSaveTransform = useCallback(async (transform: BlockTransform) => {
+    if (!loadedBlock) return
+    const updated = await updateBlockTransform(loadedBlock.id, transform)
+    setLoadedBlock(updated)
+    setBlocks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)))
+    setAdjusting(false)
+  }, [loadedBlock])
+
+  const handleCancelAdjust = useCallback(() => {
+    modelLayerRef.current?.setTransform(loadedBlock?.transform ?? null)
+    setAdjusting(false)
+  }, [loadedBlock])
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return
@@ -277,8 +294,9 @@ export default function MapShell() {
       zoom: 13,
       pitch: 30,
       maxPitch: 90,
-      // MapLibre's hard cap; the default 22 stops short of the textured model.
-      maxZoom: 24,
+      // Pitched raster tiles load at zoom + 2 and MapLibre throws above tile z25,
+      // so 24 crashes the render loop; the default 22 stops short of the model.
+      maxZoom: 23,
     })
 
     mapRef.current = map
@@ -406,9 +424,6 @@ export default function MapShell() {
         <div className="admin-bar">
           {isAdmin ? (
             <>
-              <button onClick={() => setActivePanel('create-school')}>Create school</button>
-              <button onClick={() => setActivePanel('create-sector')}>Create sector</button>
-              <button onClick={() => setActivePanel('create-block')}>Create block</button>
               <button onClick={() => setActivePanel('sync')}>Sync</button>
             </>
           ) : (
@@ -433,6 +448,8 @@ export default function MapShell() {
         onPickSector={leavingBlock(handlePickSector)}
         onPickBlock={handleBrowseBlock}
         onClear={leavingBlock(handleBrowseRoot)}
+        isAdmin={isAdmin}
+        onRoutesChanged={onRoutesChanged}
       />
 
       {menu && (
@@ -450,8 +467,20 @@ export default function MapShell() {
       {loadedBlock && (
         <div className="model-chip">
           <span>{loadedBlock.name}</span>
+          {isAdmin && !isStatic && !adjusting && (
+            <button className="adjust-button" onClick={() => setAdjusting(true)}>Adjust model</button>
+          )}
           <button onClick={handleUnloadModel} aria-label="Descargar modelo">✕</button>
         </div>
+      )}
+
+      {loadedBlock && adjusting && (
+        <AdjustModelPanel
+          initial={loadedBlock.transform ?? null}
+          onChange={(t) => modelLayerRef.current?.setTransform(t)}
+          onSave={handleSaveTransform}
+          onCancel={handleCancelAdjust}
+        />
       )}
 
       {modelError && <div className="model-error">{modelError}</div>}

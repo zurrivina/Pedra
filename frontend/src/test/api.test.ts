@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { login, fetchSchools, createSchool, fetchBlockModelUrl, fetchMe } from '../services/api'
+import { login, fetchSchools, fetchBlockModelUrl, fetchMe } from '../services/api'
 
 const mockFetch = vi.fn()
 global.fetch = mockFetch
@@ -77,29 +77,6 @@ describe('API Service', () => {
     })
   })
 
-  describe('createSchool', () => {
-    it('should send auth header when token exists', async () => {
-      localStorage.setItem('pedra_access_token', 'test-token')
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ id: '1', name: 'New School' }),
-      })
-
-      await createSchool({ name: 'New School' })
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        `${baseUrl}/schools/`,
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            Authorization: 'Bearer test-token',
-          }),
-        })
-      )
-      localStorage.removeItem('pedra_access_token')
-    })
-  })
-
   describe('fetchBlockModelUrl', () => {
     it('should resolve the static path against the API origin', async () => {
       mockFetch.mockResolvedValueOnce({
@@ -135,7 +112,7 @@ describe('API Service', () => {
     expect(init.headers.Authorization).toBe('Bearer tok')
 
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Admin privileges required' }), { status: 403 }))
-    await expect(createSchool({ name: 'x' } as never)).rejects.toThrow('Admin privileges required')
+    await expect(fetchMe()).rejects.toThrow('Admin privileges required')
     expect(localStorage.getItem('pedra_access_token')).toBe('tok')
     vi.unstubAllGlobals()
   })

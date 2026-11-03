@@ -21,8 +21,27 @@ function getAuthHeaders(): Record<string, string> {
 // ponytail: one helper instead of repeating try/parse per endpoint.
 // FastAPI errors are JSON {detail: ...}; clear stale token on 401 so the
 // UI does not stay stuck "authenticated" with an expired token.
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+// FastAPI `detail` is a string, or a validation array of {loc, msg} (422).
+export function formatApiDetail(detail: unknown, fallback: string): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const msgs = detail.map((d) => {
+      const field = Array.isArray(d?.loc) ? String(d.loc[d.loc.length - 1]) : ''
+      return field && d?.msg ? `${field}: ${d.msg}` : d?.msg
+    }).filter(Boolean)
+    if (msgs.length) return msgs.join('; ')
+  }
+  return fallback
+}
+
 async function throwApiError(response: Response): Promise<never> {
-  const body = await response.json().catch(() => null) as { detail?: string } | null
+  const body = await response.json().catch(() => null) as { detail?: unknown } | null
   if (response.status === 401) {
     localStorage.removeItem('pedra_access_token')
     if (typeof window !== 'undefined') {
@@ -30,7 +49,7 @@ async function throwApiError(response: Response): Promise<never> {
     }
   }
   // 403 (non-admin write) keeps the token: the user is still logged in.
-  throw new Error(body?.detail ?? response.statusText)
+  throw new ApiError(formatApiDetail(body?.detail, response.statusText), response.status)
 }
 
 // One request path: optional auth header, shared error handling, JSON parse.
@@ -40,14 +59,16 @@ async function req<T>(path: string, init?: RequestInit, auth = false): Promise<T
   const url = dataUrl ? `${dataUrl}${path.split('?')[0].replace(/\/$/, '')}.json` : `${baseUrl}${path}`
   const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) await throwApiError(response)
+  if (response.status === 204) return undefined as T
   return response.json()
 }
 
-const post = (body: unknown): RequestInit => ({
-  method: 'POST',
+const send = (method: string) => (body: unknown): RequestInit => ({
+  method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 })
+const post = send('POST')
 
 export const fetchMe = () =>
   req<{ username: string; email: string; is_admin: boolean }>('/auth/me', undefined, true)
@@ -63,6 +84,13 @@ export type Sector = {
   created_at?: string
 }
 
+// Pose of the 3D model relative to its block centroid: metres (east, up, north), degrees (Euler XYZ), uniform scale.
+export type BlockTransform = {
+  translate: [number, number, number]
+  rotate: [number, number, number]
+  scale: number
+}
+
 export type Block = {
   id: string
   sector_id: string
@@ -75,6 +103,7 @@ export type Block = {
   h3_index?: string | null
   centroid_lat: number
   centroid_lng: number
+  transform?: BlockTransform | null
   created_at?: string
 }
 
@@ -103,6 +132,22 @@ export function fetchBlocks(sectorId?: string, schoolId?: string): Promise<Block
 export const fetchBlockRoutes = (blockId: string) =>
   req<Route[]>(`/blocks/${encodeURIComponent(blockId)}/routes`)
 
+export type RouteInput = {
+  name?: string
+  grade?: string | null
+  grade_ss?: string | null
+  length?: number | null
+  height?: number | null
+  positions?: { lat: number; lon: number; height: number }[]
+}
+
+export const createRoute = (blockId: string, payload: RouteInput) =>
+  req<Route>(`/blocks/${encodeURIComponent(blockId)}/routes`, post(payload), true)
+export const updateRoute = (routeId: string, payload: RouteInput) =>
+  req<Route>(`/routes/${encodeURIComponent(routeId)}`, send('PATCH')(payload), true)
+export const deleteRoute = (routeId: string) =>
+  req<void>(`/routes/${encodeURIComponent(routeId)}`, { method: 'DELETE' }, true)
+
 // The backend resolves the .glb filename (the browser cannot list a directory)
 // and returns a root-relative static path; the loader needs an absolute URL.
 export async function fetchBlockModelUrl(blockId: string): Promise<string> {
@@ -117,12 +162,15 @@ export const login = (username: string, password: string) =>
     body: new URLSearchParams({ username, password }).toString(),
   })
 
-export const createSchool = (payload: Partial<School>) => req<School>('/schools/', post(payload), true)
-export const createSector = (payload: Partial<Sector>) => req<Sector>('/sectors/', post(payload), true)
-export const createBlock = (payload: Partial<Block>) => req<Block>('/blocks/', post(payload), true)
-
 export const register = (username: string, email: string, password: string) =>
   req<Record<string, unknown>>('/auth/register', post({ username, email, password }))
 
 export const importFromFilesystem = () =>
   req<{ imported: Record<string, number> }>('/sync/import', { method: 'POST' }, true)
+
+export const updateBlockTransform = (blockId: string, transform: BlockTransform) =>
+  req<Block>(`/blocks/${encodeURIComponent(blockId)}/transform`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(transform),
+  }, true)

@@ -1,25 +1,9 @@
+import math
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
-
-
-class _GeoInputMixin(BaseModel):
-    """Input fields for entities that accept a location as lat/lng or WKT."""
-
-    lat: Optional[float] = None
-    lng: Optional[float] = None
-    geometry: Optional[str] = None
-
-    @model_validator(mode="before")
-    def convert_lat_lng(cls, values):
-        """Input convention: a lat/lng pair becomes a POINT geometry."""
-        if isinstance(values, dict):
-            lat, lng = values.get("lat"), values.get("lng")
-            if lat is not None and lng is not None and not values.get("geometry"):
-                values["geometry"] = f"POINT ({lng} {lat})"
-        return values
 
 
 class Route(BaseModel):
@@ -43,8 +27,46 @@ class Route(BaseModel):
     geometry: Optional[str] = None
 
 
+class Position(BaseModel):
+    lat: float
+    lon: float
+    height: float
+
+
+class RouteWrite(BaseModel):
+    name: str = Field(min_length=1)
+    grade: Optional[str] = None
+    grade_ss: Optional[str] = None
+    length: Optional[float] = None
+    height: Optional[float] = None
+    positions: list[Position] = []
+
+
+class RouteUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1)
+    grade: Optional[str] = None
+    grade_ss: Optional[str] = None
+    length: Optional[float] = None
+    height: Optional[float] = None
+    positions: Optional[list[Position]] = None
+
+
+class ModelTransform(BaseModel):
+    """Model placement relative to the block anchor: metres (east, up, north), degrees, uniform scale."""
+
+    translate: tuple[float, float, float]
+    rotate: tuple[float, float, float]
+    scale: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _finite(self):
+        if not all(math.isfinite(v) for v in (*self.translate, *self.rotate, self.scale)):
+            raise ValueError("transform values must be finite")
+        return self
+
+
 class Block(BaseModel):
-    """Response schema. Creation input is BlockCreate (lat/lng -> geometry)."""
+    """Response schema. """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,15 +84,7 @@ class Block(BaseModel):
     h3_index: Optional[str] = None
     centroid_lat: Optional[float] = None
     centroid_lng: Optional[float] = None
-
-
-class BlockCreate(_GeoInputMixin):
-    name: str
-    sector_id: UUID
-    model_path: Optional[str] = None
-    h3_index: Optional[str] = None
-    centroid_lat: Optional[float] = None
-    centroid_lng: Optional[float] = None
+    transform: Optional[ModelTransform] = None
 
 
 class Sector(BaseModel):
@@ -83,21 +97,12 @@ class Sector(BaseModel):
     geometry: Optional[str] = None
 
 
-class SectorCreate(_GeoInputMixin):
-    name: str
-    school_id: UUID
-
-
 class School(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     name: str
     geometry: Optional[str] = None
-
-
-class SchoolCreate(_GeoInputMixin):
-    name: str
 
 
 class User(BaseModel):

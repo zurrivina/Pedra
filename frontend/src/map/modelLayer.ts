@@ -2,7 +2,7 @@ import maplibregl from 'maplibre-gl'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import type { Block, Route } from '../services/api'
+import type { Block, BlockTransform, Route } from '../services/api'
 import { fetchBlockModelUrl } from '../services/api'
 
 // WKT helpers
@@ -52,6 +52,22 @@ export function toLocalPoint(
   )
 }
 
+/**
+ * Model pose in the scene frame (x=east, y=up, z=south): scale, then Euler XYZ
+ * rotation (degrees), then translation (east, up, north) in metres. North
+ * lands on -z. Null is the identity.
+ */
+export function transformToMatrix(t: BlockTransform | null | undefined): THREE.Matrix4 {
+  if (!t) return new THREE.Matrix4()
+  const [e, u, n] = t.translate
+  const [rx, ry, rz] = t.rotate.map(THREE.MathUtils.degToRad)
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(e, u, -n),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ')),
+    new THREE.Vector3(t.scale, t.scale, t.scale),
+  )
+}
+
 // One loader for the app: meshopt (pure JS/inline wasm, no files to serve)
 // decodes the model.opt.glb files from the asset pipeline in AGENTS.md.
 // shortcut: no Draco/KTX2 decoders, add them (served locally) when a tile needs them.
@@ -63,6 +79,8 @@ export type ModelLayer = {
   layer: maplibregl.CustomLayerInterface
   load(req: ModelRequest): Promise<void>
   clear(): void
+  /** Live-preview a pose on the loaded model; routes are GPS-placed and never move. */
+  setTransform(t: BlockTransform | null): void
 }
 
 export function createModelLayer(map: maplibregl.Map): ModelLayer {
@@ -73,6 +91,7 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
   // know where in the world to put the local scene.
   let sceneOrigin: maplibregl.LngLat | null = null
   let currentGroup: THREE.Group | null = null
+  let modelGroup: THREE.Group | null = null
 
   function clear(): void {
     if (currentGroup && scene) {
@@ -91,6 +110,7 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
       })
       scene.remove(currentGroup)
       currentGroup = null
+      modelGroup = null
     }
     sceneOrigin = null
   }
@@ -176,7 +196,13 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
         mat.side = THREE.DoubleSide
       })
     })
-    group.add(model)
+    // Own group so the block transform moves the model but not the routes.
+    const mg = new THREE.Group()
+    mg.matrixAutoUpdate = false
+    mg.matrix.copy(transformToMatrix(block.transform))
+    mg.add(model)
+    group.add(mg)
+    modelGroup = mg
 
     // Route lines, in the same local frame as the model.
     const routeAlts = routes.flatMap((r) =>
@@ -200,9 +226,17 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
     map.triggerRepaint()
   }
 
+  function setTransform(t: BlockTransform | null): void {
+    if (!modelGroup) return
+    modelGroup.matrix.copy(transformToMatrix(t))
+    modelGroup.matrixWorldNeedsUpdate = true
+    map.triggerRepaint()
+  }
+
   return {
     layer: customLayer,
     load,
     clear,
+    setTransform,
   }
 }

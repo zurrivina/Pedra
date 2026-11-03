@@ -2,13 +2,15 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from . import models
-from .api import auth, blocks, schools, sectors, sync
+from .api import auth, blocks, routes, schools, sectors, sync
 from .database import MODELS_DIR, engine
 
 
@@ -25,6 +27,13 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Pedra Backend", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError):
+    # Default handler echoes the rejected input; a NaN/inf there is not JSON-encodable (500).
+    errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 if MODELS_DIR.is_dir():
     app.mount("/static/3dmodels", StaticFiles(directory=str(MODELS_DIR)), name="3dmodels")
@@ -47,6 +56,7 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(schools.router, prefix="/api/v1", tags=["schools"])
 app.include_router(sectors.router, prefix="/api/v1", tags=["sectors"])
 app.include_router(blocks.router, prefix="/api/v1", tags=["blocks"])
+app.include_router(routes.router, prefix="/api/v1", tags=["routes"])
 app.include_router(sync.router, prefix="/api/v1", tags=["sync"])
 
 

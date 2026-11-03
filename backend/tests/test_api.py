@@ -32,43 +32,6 @@ def test_register_login_flow(client):
     assert "access_token" in ok.json()
 
 
-# --- create endpoints: no client-supplied id, 409 on duplicates ---
-
-def test_create_school_without_client_id(client, admin_headers):
-    resp = client.post("/api/v1/schools/", json={"name": "New School"}, headers=admin_headers)
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["name"] == "New School"
-    assert body["id"]
-
-    got = client.get(f"/api/v1/schools/{body['id']}")
-    assert got.status_code == 200
-
-
-def test_create_school_duplicate_name_conflict(client, admin_headers):
-    headers = admin_headers
-    client.post("/api/v1/schools/", json={"name": "Dup School"}, headers=headers)
-    resp = client.post("/api/v1/schools/", json={"name": "Dup School"}, headers=headers)
-    assert resp.status_code == 409
-
-
-def test_create_sector_and_block_fill_parent_names(client, admin_headers):
-    headers = admin_headers
-    school = client.post("/api/v1/schools/", json={"name": "S1"}, headers=headers).json()
-
-    sector = client.post("/api/v1/sectors/", json={"name": "Sec1", "school_id": school["id"]}, headers=headers)
-    assert sector.status_code == 200
-    assert sector.json()["school_name"] == "S1"
-
-    block = client.post("/api/v1/blocks/", json={"name": "B1", "sector_id": sector.json()["id"]}, headers=headers)
-    assert block.status_code == 200
-    assert block.json()["sector_name"] == "Sec1"
-    assert block.json()["school_name"] == "S1"
-
-    missing = client.post("/api/v1/sectors/", json={"name": "Orphan", "school_id": school["id"][:-1]}, headers=headers)
-    assert missing.status_code in (404, 422)
-
-
 # --- block routes endpoint (replaces the old no-op test) ---
 
 def test_block_routes_endpoint_returns_synced_routes(client, db_session, tmp_path):
@@ -160,15 +123,16 @@ def test_block_model_endpoint_404_when_block_has_no_glb(client, db_session, tmp_
     assert resp.json()["detail"] == "Block has no 3D model"
 
 
-def test_block_model_endpoint_blocks_path_traversal(client, admin_headers, tmp_path):
-    headers = admin_headers
-    school = client.post("/api/v1/schools/", json={"name": "S1"}, headers=headers).json()
-    sector = client.post("/api/v1/sectors/", json={"name": "Sec1", "school_id": school["id"]}, headers=headers).json()
-    block = client.post("/api/v1/blocks/", json={
-        "name": "B1", "sector_id": sector["id"], "model_path": "../..",
-    }, headers=headers).json()
+def test_block_model_endpoint_blocks_path_traversal(client, db_session, tmp_path):
+    block_dir = tmp_path / "school" / "sector" / "block"
+    block_dir.mkdir(parents=True)
+    (block_dir / "problems.json").write_text(json.dumps([]))
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+    block = db_session.query(models.Block).first()
+    block.model_path = "../.."
+    db_session.commit()
 
-    resp = client.get(f"/api/v1/blocks/{block['id']}/model")
+    resp = client.get(f"/api/v1/blocks/{block.id}/model")
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Block has no 3D model"
 
@@ -198,11 +162,14 @@ def test_sync_import_scans_models_dir(client, admin_headers, tmp_path, monkeypat
 
 def test_non_admin_gets_403_on_writes(client):
     headers = _auth_headers(client)
+    resp = client.post("/api/v1/sync/import", headers=headers)
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Admin privileges required"
+
+
+def test_manual_creation_endpoints_removed(client, admin_headers):
     for url in ("/api/v1/schools/", "/api/v1/sectors/", "/api/v1/blocks/"):
-        resp = client.post(url, json={"name": "X"}, headers=headers)
-        assert resp.status_code == 403
-        assert resp.json()["detail"] == "Admin privileges required"
-    assert client.post("/api/v1/sync/import", headers=headers).status_code == 403
+        assert client.post(url, json={"name": "X"}, headers=admin_headers).status_code == 405
 
 
 def test_me_returns_is_admin(client, db_session, admin_headers):
