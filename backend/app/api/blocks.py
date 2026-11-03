@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import model_files, models, schemas
+from .. import glb, model_files, models, schemas
 from ..database import get_db
 from .auth import get_current_admin
 
@@ -60,6 +60,11 @@ def update_block_transform(
                 raise ValueError("metadata.json is not an object")
         meta["transform"] = transform.model_dump(mode="json")
         path.parent.mkdir(parents=True, exist_ok=True)
+        # The .glb files carry the placement (static deploys ship them as is);
+        # metadata.json keeps the values for the editor.
+        matrix = glb.baked_matrix(meta["transform"])
+        for model in glb.block_glbs(path.parent):
+            glb.set_root_matrix(model, matrix)
         model_files.write_json_atomic(path, meta)
     except ValueError as e:  # bad block path or unparsable metadata.json
         raise HTTPException(status_code=400, detail=str(e))
