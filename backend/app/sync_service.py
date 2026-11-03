@@ -16,9 +16,9 @@ ROUTE_FIELDS = ("grade", "grade_ss", "length", "height", "geometry")
 class FileSyncService:
     """Imports the 3dmodels/ directory structure into the database.
 
-    The import is additive: entities matched by name are reused and nothing
-    is ever deleted (rename or remove directories in 3dmodels/ and the old
-    rows stay). The caller owns the transaction: one commit at the end,
+    Entities matched by name are reused; schools, sectors and blocks whose
+    directory is gone are deleted with their routes (a rename is a delete
+    plus a create). The caller owns the transaction: one commit at the end,
     all-or-nothing.
     """
 
@@ -26,14 +26,22 @@ class FileSyncService:
         self.base_path = Path(base_path)
 
     def scan_and_sync(self, db) -> Dict[str, int]:
-        """Scan directory structure and import it. Stats count created rows."""
+        """Scan directory structure and import it.
+
+        Stats count created rows; stats["deleted"] counts rows removed because
+        their directory is gone.
+        """
         stats = {"schools": 0, "sectors": 0, "blocks": 0, "routes": 0}
+        seen = {"schools": set(), "sectors": set(), "blocks": set()}
+        if not self.base_path.is_dir():
+            raise ValueError(f"Models directory {self.base_path} does not exist")
 
         for school_path in self.base_path.iterdir():
             if not school_path.is_dir():
                 continue
 
             school, created = self._sync_school(db, school_path.name)
+            seen["schools"].add(school.id)
             if created:
                 stats["schools"] += 1
 
@@ -43,6 +51,7 @@ class FileSyncService:
                     continue
 
                 sector, created = self._sync_sector(db, sector_path.name, school)
+                seen["sectors"].add(sector.id)
                 if created:
                     stats["sectors"] += 1
 
@@ -51,11 +60,34 @@ class FileSyncService:
                         continue
 
                     block, created = self._sync_block(db, block_path.name, block_path, sector)
+                    seen["blocks"].add(block.id)
                     if created:
                         stats["blocks"] += 1
                     stats["routes"] += self._sync_problems(db, block, block_path / "problems.json")
 
+        # An unmounted volume or drive looks like an empty tree: never let it wipe the DB.
+        if not seen["blocks"]:
+            raise ValueError(f"No block directories found in {self.base_path}; refusing to delete anything")
+        stats["deleted"] = self._delete_missing(db, seen)
         return stats
+
+    def _delete_missing(self, db, seen) -> Dict[str, int]:
+        """Delete rows whose directory is gone, children first (no ORM cascade in DuckDB)."""
+        stale = {
+            "routes": db.query(models.Route).filter(models.Route.block_id.notin_(seen["blocks"])),
+            "blocks": db.query(models.Block).filter(models.Block.id.notin_(seen["blocks"])),
+            "sectors": db.query(models.Sector).filter(models.Sector.id.notin_(seen["sectors"])),
+            "schools": db.query(models.School).filter(models.School.id.notin_(seen["schools"])),
+        }
+        deleted = {}
+        for key, query in stale.items():  # dict order = delete order
+            # count() first: duckdb_engine reports rowcount -1 for DELETE.
+            deleted[key] = query.count()
+            if deleted[key]:
+                query.delete(synchronize_session=False)
+        if any(deleted.values()):
+            logger.info("Deleted rows whose directory is gone: %s", deleted)
+        return deleted
 
     def _dir_to_name(self, dir_name: str) -> str:
         return dir_name.replace("_", " ").title()

@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import pytest
 
@@ -15,7 +16,8 @@ def test_sync_hierarchical(db_session, tmp_path):
 
     stats = FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
 
-    assert stats == {"schools": 1, "sectors": 1, "blocks": 1, "routes": 1}
+    assert stats == {"schools": 1, "sectors": 1, "blocks": 1, "routes": 1,
+                     "deleted": {"routes": 0, "blocks": 0, "sectors": 0, "schools": 0}}
 
 
 def test_sync_idempotent(db_session, tmp_path):
@@ -86,7 +88,8 @@ def test_sync_stats_count_created_not_visited(db_session, tmp_path):
     service.scan_and_sync(db_session)
     second = service.scan_and_sync(db_session)
 
-    assert second == {"schools": 0, "sectors": 0, "blocks": 0, "routes": 0}
+    assert second == {"schools": 0, "sectors": 0, "blocks": 0, "routes": 0,
+                      "deleted": {"routes": 0, "blocks": 0, "sectors": 0, "schools": 0}}
 
 
 def test_sync_failure_rolls_back_partial_import(db_session, tmp_path, monkeypatch):
@@ -141,3 +144,72 @@ def test_sync_refreshes_existing_block_location(db_session, tmp_path):
     b = db_session.query(models.Block).first()
     assert b.centroid_lat == pytest.approx(43.32056, abs=1e-4)
     assert b.h3_index is not None
+
+
+# --- deletion: files are the source of truth ---
+
+def _block(root, school, sector, block, routes=("R1",)):
+    path = root / school / sector / block
+    path.mkdir(parents=True)
+    (path / "problems.json").write_text(json.dumps(
+        [{"name": r, "grade": "6a", "height": 4.0, "positions": []} for r in routes]
+    ))
+    return path
+
+
+def test_sync_deletes_removed_block_and_its_routes(db_session, tmp_path):
+    gone = _block(tmp_path, "school", "sector", "gone", routes=("A", "B"))
+    _block(tmp_path, "school", "sector", "kept")
+    service = FileSyncService(base_path=str(tmp_path))
+    service.scan_and_sync(db_session)
+
+    shutil.rmtree(gone)
+    stats = service.scan_and_sync(db_session)
+
+    assert stats["deleted"] == {"routes": 2, "blocks": 1, "sectors": 0, "schools": 0}
+    assert [b.name for b in db_session.query(models.Block)] == ["Kept"]
+    assert [r.block_name for r in db_session.query(models.Route)] == ["Kept"]
+
+
+def test_sync_rename_is_delete_plus_create(db_session, tmp_path):
+    old = _block(tmp_path, "school", "sector", "old_name")
+    service = FileSyncService(base_path=str(tmp_path))
+    service.scan_and_sync(db_session)
+
+    old.rename(old.parent / "new_name")
+    stats = service.scan_and_sync(db_session)
+
+    assert stats["blocks"] == 1
+    assert stats["deleted"]["blocks"] == 1
+    assert [b.name for b in db_session.query(models.Block)] == ["New Name"]
+
+
+def test_sync_deletes_removed_sector_and_school(db_session, tmp_path):
+    _block(tmp_path, "school_a", "sector_a", "block")
+    _block(tmp_path, "school_a", "sector_b", "block")
+    _block(tmp_path, "school_b", "sector", "block")
+    service = FileSyncService(base_path=str(tmp_path))
+    service.scan_and_sync(db_session)
+
+    shutil.rmtree(tmp_path / "school_a" / "sector_b")
+    shutil.rmtree(tmp_path / "school_b")
+    stats = service.scan_and_sync(db_session)
+
+    assert stats["deleted"] == {"routes": 2, "blocks": 2, "sectors": 2, "schools": 1}
+    assert [s.name for s in db_session.query(models.Sector)] == ["Sector A"]
+    assert [s.name for s in db_session.query(models.School)] == ["School A"]
+
+
+@pytest.mark.parametrize("make_root", [
+    lambda tmp: tmp / "missing",  # e.g. an unmounted drive
+    lambda tmp: (tmp / "empty").mkdir() or tmp / "empty",
+])
+def test_sync_refuses_missing_or_empty_dir(db_session, tmp_path, make_root):
+    _block(tmp_path, "school", "sector", "block")
+    FileSyncService(base_path=str(tmp_path)).scan_and_sync(db_session)
+
+    with pytest.raises(ValueError):
+        FileSyncService(base_path=str(make_root(tmp_path))).scan_and_sync(db_session)
+
+    assert db_session.query(models.Block).count() == 1
+    assert db_session.query(models.Route).count() == 1

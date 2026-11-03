@@ -165,8 +165,10 @@ export const login = (username: string, password: string) =>
 export const register = (username: string, email: string, password: string) =>
   req<Record<string, unknown>>('/auth/register', post({ username, email, password }))
 
+export type SyncResult = { imported: Record<string, number>; deleted: Record<string, number> }
+
 export const importFromFilesystem = () =>
-  req<{ imported: Record<string, number> }>('/sync/import', { method: 'POST' }, true)
+  req<SyncResult>('/sync/import', { method: 'POST' }, true)
 
 export const updateBlockTransform = (blockId: string, transform: BlockTransform) =>
   req<Block>(`/blocks/${encodeURIComponent(blockId)}/transform`, {

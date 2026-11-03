@@ -12,7 +12,7 @@ export default function SyncPanel({ onClose }: { onClose: () => void }) {
     setLoading(true)
     try {
       const result = await importFromFilesystem()
-      setStatus(`Imported: ${JSON.stringify(result.imported)}`)
+      setStatus(`Imported: ${JSON.stringify(result.imported)} · Deleted: ${JSON.stringify(result.deleted)}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
       setStatus('Sync failed.')
@@ -29,7 +29,7 @@ export default function SyncPanel({ onClose }: { onClose: () => void }) {
           ✕
         </button>
       </div>
-      <p>Checks the backend 3dmodels folder and creates schools/sectors/blocks in the database.</p>
+      <p>Checks the backend 3dmodels folder: creates new schools/sectors/blocks and deletes those whose folder is gone.</p>
       <button onClick={handleSync} disabled={loading}>
         {loading ? 'Syncing...' : 'Run Import'}
       </button>

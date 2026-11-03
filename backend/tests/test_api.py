@@ -156,6 +156,14 @@ def test_sync_import_scans_models_dir(client, admin_headers, tmp_path, monkeypat
     assert resp.status_code == 200
     assert resp.json()["uploads_dir"] == str(tmp_path.resolve())
     assert resp.json()["imported"]["schools"] == 1
+    assert resp.json()["deleted"] == {"routes": 0, "blocks": 0, "sectors": 0, "schools": 0}
+
+
+def test_sync_import_empty_models_dir_is_400(client, admin_headers, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.sync.MODELS_DIR", tmp_path.resolve())
+    resp = client.post("/api/v1/sync/import", headers=admin_headers)
+    assert resp.status_code == 400
+    assert "refusing to delete" in resp.json()["detail"]
 
 
 # --- admin role ---
