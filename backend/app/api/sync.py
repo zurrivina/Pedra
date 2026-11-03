@@ -21,18 +21,25 @@ def import_filesystem_entities(db: Session = Depends(get_db), current_user: sche
         sync_service = FileSyncService(str(MODELS_DIR))
         stats = sync_service.scan_and_sync(db)
         db.commit()
+    except ValueError as e:  # missing or empty models dir: nothing deleted
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         db.rollback()
         logger.exception("Sync import failed")
         raise HTTPException(status_code=500, detail="Sync import failed")
 
+    deleted = stats.pop("deleted")
     return {
         "status": "ok",
         "uploads_dir": str(MODELS_DIR),
         "imported": stats,
+        "deleted": deleted,
         "message": (
             f"Imported {stats['schools']} new schools, {stats['sectors']} new sectors, "
-            f"{stats['blocks']} new blocks, and {stats['routes']} new routes"
+            f"{stats['blocks']} new blocks, and {stats['routes']} new routes; "
+            f"deleted {deleted['schools']} schools, {deleted['sectors']} sectors, "
+            f"{deleted['blocks']} blocks, and {deleted['routes']} routes whose directory is gone"
         ),
     }
 

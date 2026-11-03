@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import SyncPanel from '../components/SyncPanel'
-import { importFromFilesystem } from '../services/api'
+import { importFromFilesystem, type SyncResult } from '../services/api'
 
 vi.mock('../services/api', () => ({
   importFromFilesystem: vi.fn(),
@@ -25,19 +25,19 @@ describe('SyncPanel Component', () => {
   })
 
   it('should show imported counts on successful sync', async () => {
-    mockedImportFromFilesystem.mockResolvedValueOnce({ imported: { schools: 1, sectors: 2, blocks: 3 } })
+    mockedImportFromFilesystem.mockResolvedValueOnce({ imported: { schools: 1, sectors: 2, blocks: 3 }, deleted: { blocks: 4 } })
 
     render(<SyncPanel onClose={mockOnClose} />)
 
     fireEvent.click(screen.getByRole('button', { name: /run import/i }))
 
     await waitFor(() => {
-      expect(screen.getByText((content) => content.includes('Imported:') && content.includes('schools') && content.includes('1') && content.includes('sectors') && content.includes('2') && content.includes('blocks') && content.includes('3'))).toBeInTheDocument()
+      expect(screen.getByText((content) => content.includes('Imported:') && content.includes('schools') && content.includes('1') && content.includes('sectors') && content.includes('2') && content.includes('blocks') && content.includes('3') && content.includes('Deleted:') && content.includes('4'))).toBeInTheDocument()
     })
   })
 
   it('should disable Run Import button while syncing', async () => {
-    let resolveFn: (value: { imported: Record<string, number> }) => void
+    let resolveFn: (value: SyncResult) => void
     mockedImportFromFilesystem.mockImplementationOnce(() => new Promise((resolve) => { resolveFn = resolve }))
 
     render(<SyncPanel onClose={mockOnClose} />)
@@ -48,7 +48,7 @@ describe('SyncPanel Component', () => {
     expect(runImportButton).toBeDisabled()
     expect(screen.getByText(/sync in progress/i)).toBeInTheDocument()
 
-    resolveFn!({ imported: { schools: 1 } })
+    resolveFn!({ imported: { schools: 1 }, deleted: {} })
 
     await waitFor(() => {
       expect(runImportButton).not.toBeDisabled()
@@ -68,7 +68,7 @@ describe('SyncPanel Component', () => {
   })
 
   it('should call onClose when close button is clicked', async () => {
-    mockedImportFromFilesystem.mockResolvedValue({ imported: {} })
+    mockedImportFromFilesystem.mockResolvedValue({ imported: {}, deleted: {} })
 
     render(<SyncPanel onClose={mockOnClose} />)
 
