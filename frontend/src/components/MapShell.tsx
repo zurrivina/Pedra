@@ -24,7 +24,7 @@ const centroidsOf = (list: Block[]) =>
     .map((b) => [b.centroid_lng!, b.centroid_lat!] as [number, number])
 
 const HIT_PX = 24
-// Close enough to inspect a block's textured model (maxZoom is 24).
+// Close enough to inspect a block's textured model (maxZoom is 23).
 const BLOCK_ZOOM = 21
 
 export default function MapShell() {
@@ -294,8 +294,9 @@ export default function MapShell() {
       zoom: 13,
       pitch: 30,
       maxPitch: 90,
-      // MapLibre's hard cap; the default 22 stops short of the textured model.
-      maxZoom: 24,
+      // Pitched raster tiles load at zoom + 2 and MapLibre throws above tile z25,
+      // so 24 crashes the render loop; the default 22 stops short of the model.
+      maxZoom: 23,
     })
 
     mapRef.current = map

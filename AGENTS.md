@@ -99,7 +99,7 @@ server-side; the versioned `.githooks/pre-push` blocks direct pushes to `main`
   Planned: the site admin will be able to change this budget from the web UI (today env only).
   Follow-up: LOD / tile streaming is not implemented
 - **Model transform**: per-block placement stored in the block's `metadata.json` (file = source of truth, no DB column): `"transform": {"translate": [east_m, up_m, north_m], "rotate": [x_deg, y_deg, z_deg], "scale": s}` (uniform scale, finite, `s > 0`; missing key = identity). `GET /blocks/` and `GET /blocks/{id}` return it as `transform` (`null` when absent/unreadable); `PUT /blocks/{id}/transform` (admin) writes it atomically via `model_files.py`, keeping other metadata keys. Only the model moves — routes, centroid and H3 are untouched
-- **Zoom**: map `maxZoom` is fixed at 24 (MapLibre's cap) so users can get close to the model
+- **Zoom**: map `maxZoom` is fixed at 23 so users can get close to the model; 24 crashes MapLibre (pitched 256 px raster tiles load at zoom + 2, tile z is capped at 25)
 - **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
   absolute GPS heights (~87 m) would float everything near the horizon and
