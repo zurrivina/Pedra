@@ -92,6 +92,8 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
   let sceneOrigin: maplibregl.LngLat | null = null
   let currentGroup: THREE.Group | null = null
   let modelGroup: THREE.Group | null = null
+  // Inverse of the transform baked into the loaded .glb (backend/app/glb.py).
+  let bakedInverse = new THREE.Matrix4()
 
   function clear(): void {
     if (currentGroup && scene) {
@@ -178,7 +180,10 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
     }
 
     const urlModel = await fetchBlockModelUrl(block.id)
-    const gltf = await gltfLoader.loadAsync(urlModel)
+    // The file changes on every saved transform: key the URL by it so no cache
+    // hands back a .glb baked with an older one.
+    const version = encodeURIComponent(JSON.stringify(block.transform ?? null))
+    const gltf = await gltfLoader.loadAsync(`${urlModel}${urlModel.includes('?') ? '&' : '?'}v=${version}`)
 
     if (!scene || !renderer) return // layer removed while loading
 
@@ -196,10 +201,11 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
         mat.side = THREE.DoubleSide
       })
     })
-    // Own group so the block transform moves the model but not the routes.
+    // Own group so a transform preview moves the model but not the routes. The
+    // saved transform is already baked into the file, so it starts as identity.
     const mg = new THREE.Group()
     mg.matrixAutoUpdate = false
-    mg.matrix.copy(transformToMatrix(block.transform))
+    bakedInverse = transformToMatrix(block.transform).invert()
     mg.add(model)
     group.add(mg)
     modelGroup = mg
@@ -228,7 +234,8 @@ export function createModelLayer(map: maplibregl.Map): ModelLayer {
 
   function setTransform(t: BlockTransform | null): void {
     if (!modelGroup) return
-    modelGroup.matrix.copy(transformToMatrix(t))
+    // Undo the baked pose, then apply t: the model shows t until the next load.
+    modelGroup.matrix.multiplyMatrices(transformToMatrix(t), bakedInverse)
     modelGroup.matrixWorldNeedsUpdate = true
     map.triggerRepaint()
   }

@@ -17,5 +17,6 @@ find "$MODELS_DIR" -name model.glb -not -path '*/tiles/*' -print0 | while IFS= r
   ratio=$(awk -v t="$tris" -v m="$MAX_TRIANGLES" 'BEGIN{r = t > m ? m / t : 1; printf "%.4f", r}')
   echo "$src: $tris triangles -> ratio $ratio, texture ${TEXTURE_SIZE}px"
   $GLTF optimize "$src" "$out" --compress meshopt --texture-compress webp \
-    --texture-size "$TEXTURE_SIZE" --simplify-ratio "$ratio" --simplify-error 0.01
+    --texture-size "$TEXTURE_SIZE" --simplify-ratio "$ratio" --simplify-error 0.01 \
+    --flatten false --join false  # keep the pedra_transform node (backend/app/glb.py)
 done

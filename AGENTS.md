@@ -91,14 +91,14 @@ server-side; the versioned `.githooks/pre-push` blocks direct pushes to `main`
   `mens/principal/{placas,biplano}` tiles use them and need their decoders (served
   locally) before they load. `GET /blocks/{id}/model` serves `model.opt.glb` when present,
   else the first `*.glb`. The layer renders on demand (no `triggerRepaint` loop)
-- **Asset pipeline**: never edit `model.glb`; `make optimize-models` (`scripts/optimize-models.sh`)
+- **Asset pipeline**: never edit `model.glb` (except the `pedra_transform` node, see Model transform); `make optimize-models` (`scripts/optimize-models.sh`)
   writes a compressed `model.opt.glb` next to every block's `model.glb` (output is gitignored,
   gltf-transform runs via `npx`, no package.json dependency). Budget per block via env:
   `MODEL_MAX_TRIANGLES` (default 100000) and `MODEL_TEXTURE_SIZE` (default 1024 px); meshopt
   geometry + WebP texture. Elefante: 15.6 MB -> 1.13 MB, 500k -> 100k triangles, 4096 -> 1024 px.
   Planned: the site admin will be able to change this budget from the web UI (today env only).
   Follow-up: LOD / tile streaming is not implemented
-- **Model transform**: per-block placement stored in the block's `metadata.json` (file = source of truth, no DB column): `"transform": {"translate": [east_m, up_m, north_m], "rotate": [x_deg, y_deg, z_deg], "scale": s}` (uniform scale, finite, `s > 0`; missing key = identity). `GET /blocks/` and `GET /blocks/{id}` return it as `transform` (`null` when absent/unreadable); `PUT /blocks/{id}/transform` (admin) writes it atomically via `model_files.py`, keeping other metadata keys. Only the model moves — routes, centroid and H3 are untouched
+- **Model transform**: per-block placement stored in the block's `metadata.json` (file = source of truth, no DB column): `"transform": {"translate": [east_m, up_m, north_m], "rotate": [x_deg, y_deg, z_deg], "scale": s}` (uniform scale, finite, `s > 0`; missing key = identity). `GET /blocks/` and `GET /blocks/{id}` return it as `transform` (`null` when absent/unreadable); `PUT /blocks/{id}/transform` (admin) writes it atomically via `model_files.py`, keeping other metadata keys, and **bakes it into the block's .glb files** (`glb.py`: every top-level `*.glb`, else the root tile): one root node `pedra_transform` gets the matrix `T(-0.5)·M·T(0.5)` (conjugated by the frontend's `ALT_OFFSET`, keep both in sync) and the old roots as children; only the JSON chunk changes, saving again replaces the matrix, identity undoes it. So static deploys need nothing extra. The frontend does not apply `block.transform` on load; the adjust preview applies `M_new·M_saved⁻¹`, and the model URL carries `?v=<transform>` against stale caches. `optimize-models.sh` passes `--flatten false --join false` to keep the node (it comes out as TRS; the next bake replaces it with `matrix`). `scripts/bake_transforms.py` is the one-off migration for transforms saved before baking. Only the model moves — routes, centroid and H3 are untouched
 - **Zoom**: map `maxZoom` is fixed at 23 so users can get close to the model; 24 crashes MapLibre (pitched 256 px raster tiles load at zoom + 2, tile z is capped at 25)
 - **Altitudes**: the model is anchored at ground (local y=0) and route vertices use
   `alt - min(route altitudes)` — the basemap is a flat sea-level plane, so
