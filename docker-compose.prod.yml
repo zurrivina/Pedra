@@ -1,0 +1,58 @@
+# Production: Caddy (TLS, dist, GLBs, /api proxy) in front of one uvicorn worker.
+#   cp .env.example .env   # set SECRET_KEY and DOMAIN
+#   docker compose -f docker-compose.prod.yml up --build -d
+services:
+  backend:
+    build: ./backend
+    # One worker: DuckDB allows a single writer and get_db holds a process-wide lock.
+    # Trust X-Forwarded-* only from Caddy (fixed IP below; uvicorn 0.24 has no CIDR support).
+    command: ["poetry", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "10000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "172.28.0.10"]
+    expose:
+      - "10000"
+    volumes:
+      - ./databases:/app/databases
+      - ./3dmodels:/app/3dmodels
+    environment:
+      - DATABASE_URL=duckdb:////app/databases/main.duckdb
+      - MODELS_DIR=/app/3dmodels
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+    networks: [web]
+    restart: unless-stopped
+    # caddy waits for this; the image has no curl, so probe with Python.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:10000/api/v1/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    # Fixed address: the backend trusts X-Forwarded-* from this IP only.
+    build: ./frontend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMAIN=${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./3dmodels:/srv/static/3dmodels:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      web:
+        ipv4_address: 172.28.0.10
+    restart: unless-stopped
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

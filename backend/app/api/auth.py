@@ -1,9 +1,11 @@
 import os
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -20,6 +22,11 @@ if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY environment variable is required to sign JWT tokens")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+# shortcut: in-memory per-IP limit on failed logins, valid for the single prod worker; use a shared store if workers > 1.
+MAX_FAILED_LOGINS = 10
+FAILED_LOGIN_WINDOW_S = 60
+_failed_logins: dict[str, deque] = defaultdict(deque)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/token")
 
@@ -73,9 +80,16 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/token", response_model=schemas.Token)
-def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    failures = _failed_logins[request.client.host if request.client else "unknown"]
+    now = time.monotonic()
+    while failures and now - failures[0] > FAILED_LOGIN_WINDOW_S:
+        failures.popleft()
+    if len(failures) >= MAX_FAILED_LOGINS:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many failed logins, try again later")
     user = crud.get_user_by_username(db, form_data.username)
     if not user or not bcrypt.checkpw(form_data.password.encode(), user.hashed_password.encode()):
+        failures.append(now)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",

@@ -23,6 +23,17 @@ def test_import_fails_without_secret_key():
     assert "SECRET_KEY" in result.stderr
 
 
+def test_failed_logins_are_rate_limited(client):
+    from app.api import auth
+
+    auth._failed_logins.clear()
+    bad = {"username": "nobody", "password": "wrong-pass"}
+    for _ in range(auth.MAX_FAILED_LOGINS):
+        assert client.post("/api/v1/auth/token", data=bad).status_code == 401
+    assert client.post("/api/v1/auth/token", data=bad).status_code == 429
+    auth._failed_logins.clear()
+
+
 PROTECTED_POSTS = [
     "/api/v1/sync/import",
 ]
