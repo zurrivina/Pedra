@@ -197,11 +197,13 @@ export const TERRAIN_STYLE: StyleSpecification = {
         ],
         tileSize: 256,
         maxzoom: 20,
-        attribution: '&copy; Instituto Geográfico Nacional (IGN) - PNOA'
+        attribution: '&copy; Instituto Geográfico Nacional (IGN) - PNOA CC-BY 4.0 scne.es'
     },
     terrainSource: {
       type: 'raster-dem',
       url: 'https://tiles.mapterhorn.com/tilejson.json',
+      // The tilejson already carries this; explicit so it survives a tilejson change.
+      attribution: '<a href="https://mapterhorn.com/attribution">&copy; Mapterhorn</a>',
       maxzoom: 16,
     },
   },
