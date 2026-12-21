@@ -2,16 +2,17 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from . import models
 from .api import auth, blocks, routes, schools, sectors, sync
-from .database import MODELS_DIR, engine
+from .database import MODELS_DIR, engine, get_db
 
 
 @asynccontextmanager
@@ -66,5 +67,10 @@ async def root():
 
 
 @app.get("/api/v1/health")
-async def health():
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logging.getLogger(__name__).exception("Health check: DB unreachable")
+        return JSONResponse(status_code=503, content={"status": "db_unavailable"})
     return {"status": "ok"}

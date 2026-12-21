@@ -1,11 +1,12 @@
 import logging
+import os
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..database import MODELS_DIR, get_db
+from ..database import MODELS_DIR, ROOT_DIR, backup_database, get_db
 from ..sync_service import FileSyncService
 from .auth import get_current_admin
 
@@ -67,3 +68,14 @@ def get_block_model(block_id: UUID, db: Session = Depends(get_db)):
     if glb is None:
         raise HTTPException(status_code=404, detail="Block has no 3D model")
     return {"url": f"/static/3dmodels/{glb.relative_to(MODELS_DIR).as_posix()}"}
+
+
+@router.post("/admin/backup")
+def create_backup(db: Session = Depends(get_db), current_user: schemas.User = Depends(get_current_admin)):
+    """Consistent DB copy into BACKUP_DIR (default <repo>/backups); works while the app holds the file."""
+    try:
+        path = backup_database(db, os.getenv("BACKUP_DIR", str(ROOT_DIR / "backups")))
+    except Exception:
+        logger.exception("Backup failed")
+        raise HTTPException(status_code=500, detail="Backup failed")
+    return {"path": str(path)}
