@@ -1,0 +1,40 @@
+# DOMAIN comes from .env (docker-compose.prod.yml). A public name gets a Let's Encrypt
+# certificate automatically; DOMAIN=localhost uses Caddy's local CA.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# IGN: PNOA tiles; Mapterhorn: DEM tilejson + tiles. blob: = MapLibre worker/images and
+		# three.js textures; wasm-unsafe-eval = MeshoptDecoder. style-src inline: MapLibre sets styles.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.ign.es; connect-src 'self' blob: data: https://www.ign.es https://tiles.mapterhorn.com; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# TODO(rate limit): stock Caddy has no rate_limit directive and a custom build is a dependency
+	# decision. Failed logins on /api/v1/auth/token are throttled in the app instead (api/auth.py).
+
+	handle /api/* {
+		reverse_proxy backend:10000
+	}
+
+	# GLBs straight from the 3dmodels volume (mounted at /srv/static/3dmodels). The model URL
+	# carries ?v=<transform>; the 1 h max-age plus ETag covers files re-optimized in place.
+	handle /static/3dmodels/* {
+		root * /srv
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle {
+		root * /srv/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@index not path /assets/*
+		header @index Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

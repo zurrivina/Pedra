@@ -152,7 +152,7 @@ export const deleteRoute = (routeId: string) =>
 // and returns a root-relative static path; the loader needs an absolute URL.
 export async function fetchBlockModelUrl(blockId: string): Promise<string> {
   const { url } = await req<{ url: string }>(`/blocks/${encodeURIComponent(blockId)}/model`)
-  return dataUrl ? `${dataUrl}/${url}` : new URL(url, new URL(baseUrl).origin).href
+  return dataUrl ? `${dataUrl}/${url}` : new URL(url, new URL(baseUrl, window.location.href).origin).href
 }
 
 export const login = (username: string, password: string) =>
