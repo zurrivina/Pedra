@@ -35,3 +35,18 @@ def test_get_db_serializes_sessions():
         t.join()
 
     assert max_active == 1, f"{max_active} overlapping DB sessions"
+
+
+def test_backup_database_copies_checkpointed_data(db_session, tmp_path):
+    import duckdb
+    from sqlalchemy import text
+
+    from app.database import backup_database
+
+    db_session.execute(text("INSERT INTO schools (id, name) VALUES (gen_random_uuid(), 'Backed up')"))
+    db_session.commit()
+    out = backup_database(db_session, tmp_path / "bk")
+    assert out.parent == tmp_path / "bk"
+    con = duckdb.connect(str(out), read_only=True)
+    assert con.execute("SELECT name FROM schools").fetchall() == [("Backed up",)]
+    con.close()

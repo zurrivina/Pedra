@@ -1,4 +1,4 @@
-.PHONY: dev up down lint test optimize-models demo-build demo-deploy
+.PHONY: backup dev up down lint test optimize-models demo-build demo-deploy
 
 # --- Dev servers ---
 # Ctrl-C stops both: the trap kills the whole process group, backgrounded uvicorn included.
@@ -34,3 +34,8 @@ demo-build:
 
 demo-deploy:
 	scripts/deploy-demo.sh
+
+# --- Backup ---
+# Stop the app first (DuckDB file lock); with the app running use POST /api/v1/admin/backup
+backup:
+	cd backend && poetry run python -m app.cli backup ../backups

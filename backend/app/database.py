@@ -1,8 +1,10 @@
 import os
+import shutil
 import threading
+from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -36,3 +38,20 @@ def get_db():
             yield db
         finally:
             db.close()
+
+
+def backup_database(db, dest_dir) -> Path:
+    """Checkpoint the WAL into the file, then copy it to a timestamped file in dest_dir.
+
+    `db` must be a session holding _DB_LOCK (get_db) or the only one open (CLI):
+    DuckDB locks the file per process, so only the process that owns it can do this.
+    """
+    src = db.get_bind().url.database
+    if not src or src == ":memory:":
+        raise ValueError("Cannot back up an in-memory database")
+    db.execute(text("CHECKPOINT"))
+    dest = Path(dest_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    out = dest / f"{Path(src).stem}-{datetime.now():%Y%m%d-%H%M%S}.duckdb"
+    shutil.copy2(src, out)
+    return out
